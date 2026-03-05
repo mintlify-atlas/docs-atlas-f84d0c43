@@ -1,0 +1,448 @@
+---
+title: Clustering Algorithms
+description: Perform cluster analysis with Bio.Cluster
+---
+
+The `Bio.Cluster` module provides commonly used clustering algorithms, designed with gene expression data analysis in mind, but applicable to any numerical data.
+
+## Requirements
+
+Bio.Cluster requires NumPy:
+
+```bash
+pip install numpy
+```
+
+## Overview
+
+Bio.Cluster implements several clustering methods:
+
+- **k-means clustering** - Partition data into k clusters
+- **k-medoids clustering** - Like k-means but uses actual data points as centers
+- **Hierarchical clustering** - Build tree-based clusters
+- **Self-Organizing Maps (SOM)** - Neural network-based clustering
+- **Principal Component Analysis (PCA)** - Dimensionality reduction
+
+The underlying C Clustering Library is described in [de Hoon et al. (2004)](https://doi.org/10.1093/bioinformatics/bth078).
+
+## k-means Clustering
+
+k-means clustering partitions data into k clusters by minimizing within-cluster variance.
+
+### Basic k-means
+
+```python
+import numpy as np
+from Bio.Cluster import kcluster
+
+# Create sample data (genes x conditions)
+data = np.array([
+    [1.1, 1.2, 1.3, 1.4, 1.5],
+    [3.1, 3.2, 1.3, 2.4, 1.5],
+    [4.1, 2.2, 0.3, 5.4, 0.5],
+    [2.1, 2.0, 0.0, 5.0, 0.0]
+])
+
+# Perform k-means clustering (k=2)
+clusterid, error, nfound = kcluster(
+    data,
+    nclusters=2,
+    npass=10,       # Run 10 times with different initial conditions
+    method='a',     # Use arithmetic mean for cluster centers
+    dist='e'        # Euclidean distance
+)
+
+print(f"Cluster assignments: {clusterid}")
+print(f"Within-cluster sum of distances: {error:.3f}")
+print(f"Optimal solution found {nfound} times")
+```
+
+### Distance Metrics
+
+Bio.Cluster supports multiple distance metrics:
+
+- `'e'` - Euclidean distance (default)
+- `'b'` - City Block (Manhattan) distance
+- `'c'` - Pearson correlation
+- `'a'` - Absolute value of correlation
+- `'u'` - Uncentered correlation
+- `'x'` - Absolute uncentered correlation
+- `'s'` - Spearman's rank correlation
+- `'k'` - Kendall's tau
+
+```python
+# Use correlation distance
+clusterid, error, nfound = kcluster(
+    data,
+    nclusters=3,
+    dist='c'  # Pearson correlation
+)
+```
+
+### Clustering Rows vs Columns
+
+```python
+# Cluster genes (rows)
+clusterid, error, nfound = kcluster(
+    data,
+    nclusters=2,
+    transpose=False  # Default: cluster rows
+)
+
+# Cluster conditions (columns)
+clusterid, error, nfound = kcluster(
+    data,
+    nclusters=2,
+    transpose=True   # Cluster columns
+)
+```
+
+## k-medoids Clustering
+
+k-medoids uses actual data points as cluster centers, making it more robust to outliers.
+
+```python
+from Bio.Cluster import kmedoids, distancematrix
+
+# Calculate distance matrix first
+distances = distancematrix(data, dist='e')
+
+# Perform k-medoids clustering
+clusterid, error, nfound = kmedoids(
+    distances,
+    nclusters=2,
+    npass=10
+)
+
+print(f"Cluster assignments: {clusterid}")
+print(f"Medoid indices: {np.unique(clusterid)}")
+```
+
+## Hierarchical Clustering
+
+Hierarchical clustering creates a tree structure showing relationships between data points.
+
+### Creating a Hierarchical Tree
+
+```python
+from Bio.Cluster import treecluster
+import numpy as np
+
+# Sample data
+data = np.array([
+    [1.1, 1.2],
+    [1.4, 1.3],
+    [1.1, 1.5],
+    [2.0, 1.5],
+    [5.7, 5.9],
+    [5.4, 5.3]
+])
+
+# Perform hierarchical clustering
+tree = treecluster(
+    data,
+    method='a',  # Average linkage
+    dist='e'     # Euclidean distance
+)
+
+print(f"Tree has {len(tree)} nodes")
+```
+
+### Linkage Methods
+
+- `'s'` - Single linkage (nearest point)
+- `'m'` - Complete linkage (maximum distance, default)
+- `'a'` - Average linkage
+- `'c'` - Centroid linkage
+
+```python
+# Complete linkage (most distant points)
+tree = treecluster(data, method='m', dist='e')
+
+# Single linkage (nearest points)
+tree = treecluster(data, method='s', dist='e')
+```
+
+### Cutting the Tree
+
+Cut the hierarchical tree to create flat clusters:
+
+```python
+# Cut tree into 3 clusters
+clusterid = tree.cut(nclusters=3)
+print(f"Cluster assignments: {clusterid}")
+```
+
+### Sorting the Tree
+
+```python
+# Sort tree by data values
+order = np.array([1.0, 1.5, 2.0, 2.5, 5.0, 5.5])
+indices = tree.sort(order)
+print(f"Sorted order: {indices}")
+```
+
+### Using a Distance Matrix
+
+For large datasets, pre-compute the distance matrix:
+
+```python
+from Bio.Cluster import distancematrix, treecluster
+
+# Calculate distance matrix
+distances = distancematrix(data, dist='e')
+
+# Cluster from distance matrix
+tree = treecluster(
+    data=None,
+    distancematrix=distances,
+    method='a'
+)
+```
+
+## Self-Organizing Maps (SOM)
+
+SOMs create a 2D grid of clusters using a neural network approach.
+
+```python
+from Bio.Cluster import somcluster
+import numpy as np
+
+# Sample data
+data = np.array([
+    [1.1, 2.2, 3.3, 4.4, 5.5],
+    [3.1, 3.2, 1.3, 2.4, 1.5],
+    [4.1, 2.2, 0.3, 5.4, 0.5],
+    [2.1, 2.0, 0.0, 5.0, 0.0]
+])
+
+# Create 2x2 SOM grid
+clusterid, celldata = somcluster(
+    data,
+    nxgrid=2,        # 2 columns
+    nygrid=2,        # 2 rows
+    inittau=0.02,    # Initial neighborhood radius
+    niter=1000,      # Number of iterations
+    dist='e'         # Euclidean distance
+)
+
+print(f"Cluster grid positions:\n{clusterid}")
+print(f"Grid cell centroids shape: {celldata.shape}")
+```
+
+Each data point is assigned to a grid cell (x, y coordinates):
+
+```python
+# Access grid assignments
+for i, (x, y) in enumerate(clusterid):
+    print(f"Item {i} assigned to cell ({x}, {y})")
+```
+
+## Principal Component Analysis
+
+PCA reduces dimensionality while preserving variance.
+
+```python
+from Bio.Cluster import pca
+import numpy as np
+
+# Sample data
+matrix = np.array([
+    [0., 0., 0.],
+    [1., 0., 0.],
+    [7., 3., 0.],
+    [4., 2., 6.]
+])
+
+# Perform PCA
+columnmean, coordinates, pc, eigenvalues = pca(matrix)
+
+print(f"Column means: {columnmean}")
+print(f"Principal components:\n{pc}")
+print(f"Eigenvalues: {eigenvalues}")
+print(f"Coordinates:\n{coordinates}")
+
+# Reconstruct original data
+reconstructed = columnmean + np.dot(coordinates, pc)
+print(f"Reconstruction error: {np.max(np.abs(matrix - reconstructed)):.2e}")
+```
+
+## Distance Matrix Calculations
+
+Calculate pairwise distances between all items:
+
+```python
+from Bio.Cluster import distancematrix
+import numpy as np
+
+data = np.array([
+    [0, 1,  2,  3],
+    [4, 5,  6,  7],
+    [8, 9, 10, 11],
+    [1, 2,  3,  4]
+])
+
+# Calculate distance matrix
+distances = distancematrix(data, dist='e')
+
+# Result is lower triangular matrix as list of arrays
+print(f"Distance between rows 0 and 1: {distances[1][0]}")
+print(f"Distance between rows 0 and 2: {distances[2][0]}")
+print(f"Distance between rows 0 and 3: {distances[3][0]}")
+```
+
+## Cluster Utilities
+
+### Calculate Cluster Centroids
+
+```python
+from Bio.Cluster import kcluster, clustercentroids
+import numpy as np
+
+data = np.array([
+    [1.1, 2.2, 3.3],
+    [1.4, 2.5, 3.6],
+    [5.1, 6.2, 7.3],
+    [5.4, 6.5, 7.6]
+])
+
+# Cluster the data
+clusterid, _, _ = kcluster(data, nclusters=2)
+
+# Calculate centroids
+cdata, cmask = clustercentroids(
+    data,
+    clusterid=clusterid,
+    method='a'  # Arithmetic mean
+)
+
+print(f"Cluster centroids:\n{cdata}")
+```
+
+### Calculate Distance Between Clusters
+
+```python
+from Bio.Cluster import clusterdistance
+
+# Define two clusters by their member indices
+cluster1 = np.array([0, 1])  # Indices of items in cluster 1
+cluster2 = np.array([2, 3])  # Indices of items in cluster 2
+
+# Calculate distance between clusters
+dist = clusterdistance(
+    data,
+    index1=cluster1,
+    index2=cluster2,
+    method='a',  # Distance between means
+    dist='e'     # Euclidean
+)
+
+print(f"Distance between clusters: {dist:.3f}")
+```
+
+## Working with Gene Expression Data
+
+The `Record` class handles gene expression data in Cluster/TreeView format:
+
+```python
+from Bio.Cluster import read
+
+# Read gene expression data file
+with open('expression_data.txt') as handle:
+    record = read(handle)
+
+print(f"Number of genes: {len(record.geneid)}")
+print(f"Number of conditions: {len(record.expid)}")
+print(f"Data shape: {record.data.shape}")
+
+# Cluster genes
+clusterid, error, nfound = record.kcluster(
+    nclusters=5,
+    transpose=False
+)
+
+# Cluster conditions
+tree = record.treecluster(transpose=True)
+
+# Save results for TreeView
+record.save('output', geneclusters=clusterid)
+```
+
+## Handling Missing Data
+
+Use masks to handle missing values:
+
+```python
+import numpy as np
+from Bio.Cluster import kcluster
+
+# Data with some missing values
+data = np.array([
+    [1.1, 2.2, 3.3],
+    [1.4, 2.5, 3.6],
+    [5.1, 6.2, 7.3]
+])
+
+# Mask: 1 = present, 0 = missing
+mask = np.array([
+    [1, 1, 0],  # Third value is missing
+    [1, 1, 1],
+    [1, 0, 1]   # Second value is missing
+])
+
+# Cluster with mask
+clusterid, error, nfound = kcluster(
+    data,
+    mask=mask,
+    nclusters=2
+)
+```
+
+## Common Parameters
+
+### Clustering Parameters
+
+- `nclusters` - Number of clusters (k)
+- `transpose` - Cluster rows (False) or columns (True)
+- `npass` - Number of runs with random initialization
+- `method` - Center calculation method (`'a'` = mean, `'m'` = median)
+- `dist` - Distance function
+- `mask` - Missing data mask (1 = present, 0 = missing)
+- `weight` - Feature weights for distance calculations
+
+### Distance Functions
+
+All clustering functions support these distance metrics:
+
+| Code | Distance Metric |
+|------|----------------|
+| `'e'` | Euclidean |
+| `'b'` | City Block (Manhattan) |
+| `'c'` | Pearson correlation |
+| `'a'` | Absolute correlation |
+| `'u'` | Uncentered correlation |
+| `'x'` | Absolute uncentered correlation |
+| `'s'` | Spearman's rank correlation |
+| `'k'` | Kendall's tau |
+
+## Best Practices
+
+1. **Normalize your data** before clustering for better results
+2. **Run k-means multiple times** (increase `npass`) to avoid local minima
+3. **Use correlation distances** for gene expression data
+4. **Try different k values** to find optimal cluster count
+5. **Use hierarchical clustering** to visualize relationships
+6. **Consider k-medoids** when dealing with outliers
+7. **Use PCA** to reduce dimensions before clustering high-dimensional data
+
+## Performance Tips
+
+- Pre-calculate distance matrices for repeated clustering operations
+- Use appropriate distance metrics for your data type
+- For large datasets, consider using masked arrays to handle missing data
+- The underlying C implementation is highly optimized for performance
+
+## Related Modules
+
+- [NumPy](https://numpy.org/) - Numerical arrays and operations
+- [SciPy](https://scipy.org/) - Additional clustering algorithms

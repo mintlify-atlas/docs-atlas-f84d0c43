@@ -1,0 +1,437 @@
+---
+title: Population Genetics
+description: Analyze population genetic data with Bio.PopGen
+---
+
+The `Bio.PopGen` module provides tools for population genetics and genomics analysis, with primary support for the GenePop file format.
+
+## Overview
+
+Bio.PopGen focuses on working with genetic marker data across populations, particularly microsatellite and SNP data in GenePop format.
+
+### GenePop Format
+
+GenePop is a widely-used format for population genetic data. See the [GenePop documentation](http://wbiomed.curtin.edu.au/genepop/help_input.html) for format details.
+
+## Reading GenePop Files
+
+### Basic File Reading
+
+```python
+from Bio.PopGen import GenePop
+
+# Read GenePop file
+with open('population_data.gen') as handle:
+    record = GenePop.read(handle)
+
+# Access basic information
+print(f"Comment: {record.comment_line}")
+print(f"Number of loci: {len(record.loci_list)}")
+print(f"Loci names: {record.loci_list}")
+print(f"Number of populations: {len(record.populations)}")
+print(f"Marker length: {record.marker_len}")
+```
+
+### GenePop Record Structure
+
+The `Record` class stores:
+
+- `comment_line` - Header comment from file
+- `loci_list` - List of locus names
+- `populations` - List of populations (each is a list of individuals)
+- `marker_len` - Length of allele markers (2 or 3 digits)
+- `pop_list` - List of population identifiers
+
+```python
+# Iterate through populations
+for pop_idx, population in enumerate(record.populations):
+    print(f"\nPopulation {pop_idx + 1}:")
+    print(f"  Individuals: {len(population)}")
+    
+    # Iterate through individuals
+    for indiv_name, allele_list in population:
+        print(f"  {indiv_name}: {len(allele_list)} loci")
+        
+        # Access alleles for each locus
+        for locus_idx, alleles in enumerate(allele_list):
+            locus_name = record.loci_list[locus_idx]
+            print(f"    {locus_name}: {alleles}")
+```
+
+### Accessing Allele Data
+
+Alleles are stored as tuples:
+
+```python
+# Get first individual from first population
+indiv_name, allele_list = record.populations[0][0]
+
+# Access alleles for first locus
+alleles = allele_list[0]
+if len(alleles) == 2:
+    # Diploid
+    allele1, allele2 = alleles
+    print(f"Diploid genotype: {allele1}/{allele2}")
+else:
+    # Haploid
+    allele = alleles[0]
+    print(f"Haploid genotype: {allele}")
+
+# Missing data is represented as None
+if alleles[0] is None:
+    print("Missing allele data")
+```
+
+## Working with Large Files
+
+For large GenePop files, use the FileParser to avoid loading everything into memory:
+
+```python
+from Bio.PopGen.GenePop import FileParser
+
+# Open file for parsing
+record = FileParser.read('large_dataset.gen')
+
+print(f"Loci: {record.loci_list}")
+
+# Process populations one at a time
+while record.skip_population():
+    # Population is now loaded
+    # Process population data here
+    pass
+
+# Close file when done
+record._handle.close()
+```
+
+## Manipulating GenePop Data
+
+### Removing Loci
+
+```python
+from Bio.PopGen.GenePop import FileParser
+
+# Read file
+record = FileParser.read('input.gen')
+
+# Remove first locus by position
+record.remove_locus_by_position(0, 'output.gen')
+
+# Remove multiple loci by position
+record.remove_loci_by_position([0, 2], 'output.gen')
+
+# Remove locus by name
+record.remove_locus_by_name('Locus1', 'output.gen')
+
+# Remove multiple loci by name
+record.remove_loci_by_name(['Locus1', 'Locus3'], 'output.gen')
+
+record._handle.close()
+```
+
+### Removing Populations
+
+```python
+# Remove populations from record
+# (Requires reading the full file into memory)
+with open('input.gen') as handle:
+    record = GenePop.read(handle)
+
+# Remove first population
+record.populations.pop(0)
+record.pop_list.pop(0)
+
+# Write modified data
+with open('output.gen', 'w') as out_handle:
+    # Write comment
+    out_handle.write(record.comment_line + '\n')
+    
+    # Write loci
+    for locus in record.loci_list:
+        out_handle.write(locus + '\n')
+    
+    # Write populations
+    for population in record.populations:
+        out_handle.write('Pop\n')
+        for indiv_name, alleles in population:
+            out_handle.write(f"{indiv_name},")
+            # Write allele data...
+```
+
+## File Format Examples
+
+### Two-digit Allele Format
+
+```
+Title line for the data file
+Locus1
+Locus2
+Locus3
+Pop
+Indiv1, 0101 0202 0303
+Indiv2, 0102 0201 0304
+Pop
+Indiv3, 0201 0101 0202
+Indiv4, 0202 0203 0103
+```
+
+### Three-digit Allele Format
+
+```
+Three digit example
+Marker1
+Marker2
+Pop
+Sample001, 001001 002003
+Sample002, 001002 002002
+Pop
+Sample003, 002001 003002
+```
+
+### Haploid Data
+
+```
+Haploid data example
+Locus1
+Locus2
+Locus3
+Pop
+Indiv1, 01 02 03
+Indiv2, 02 01 04
+Pop
+Indiv3, 01 03 02
+```
+
+## Data Validation
+
+### Checking Data Integrity
+
+```python
+from Bio.PopGen import GenePop
+
+with open('data.gen') as handle:
+    try:
+        record = GenePop.read(handle)
+        
+        # Verify all individuals have same number of loci
+        expected_loci = len(record.loci_list)
+        for pop_idx, population in enumerate(record.populations):
+            for indiv_name, alleles in population:
+                if len(alleles) != expected_loci:
+                    print(f"Warning: {indiv_name} has {len(alleles)} loci, expected {expected_loci}")
+        
+        # Check for missing data
+        for pop_idx, population in enumerate(record.populations):
+            for indiv_name, alleles in population:
+                for locus_idx, allele_tuple in enumerate(alleles):
+                    if None in allele_tuple:
+                        locus = record.loci_list[locus_idx]
+                        print(f"Missing data: {indiv_name} at {locus}")
+        
+    except ValueError as e:
+        print(f"Invalid GenePop file: {e}")
+```
+
+## Converting Between Formats
+
+### Extract Allele Frequencies
+
+```python
+from collections import defaultdict
+
+def calculate_allele_frequencies(record, locus_idx):
+    """Calculate allele frequencies for a given locus."""
+    frequencies = defaultdict(lambda: defaultdict(int))
+    
+    for pop_idx, population in enumerate(record.populations):
+        allele_counts = defaultdict(int)
+        total_alleles = 0
+        
+        for indiv_name, alleles in population:
+            for allele in alleles[locus_idx]:
+                if allele is not None:
+                    allele_counts[allele] += 1
+                    total_alleles += 1
+        
+        # Convert to frequencies
+        for allele, count in allele_counts.items():
+            frequencies[pop_idx][allele] = count / total_alleles
+    
+    return frequencies
+
+# Use the function
+with open('data.gen') as handle:
+    record = GenePop.read(handle)
+
+for locus_idx, locus_name in enumerate(record.loci_list):
+    print(f"\n{locus_name} frequencies:")
+    freqs = calculate_allele_frequencies(record, locus_idx)
+    
+    for pop_idx, allele_freqs in freqs.items():
+        print(f"  Population {pop_idx + 1}:")
+        for allele, freq in sorted(allele_freqs.items()):
+            print(f"    Allele {allele}: {freq:.3f}")
+```
+
+## Population Statistics
+
+### Basic Statistics
+
+```python
+def calculate_heterozygosity(record, locus_idx, pop_idx):
+    """Calculate observed heterozygosity for a locus in a population."""
+    population = record.populations[pop_idx]
+    het_count = 0
+    total = 0
+    
+    for indiv_name, alleles in population:
+        allele_tuple = alleles[locus_idx]
+        if len(allele_tuple) == 2:  # Diploid
+            if None not in allele_tuple:
+                total += 1
+                if allele_tuple[0] != allele_tuple[1]:
+                    het_count += 1
+    
+    return het_count / total if total > 0 else 0.0
+
+# Calculate for all loci
+with open('data.gen') as handle:
+    record = GenePop.read(handle)
+
+for locus_idx, locus_name in enumerate(record.loci_list):
+    print(f"\n{locus_name} heterozygosity:")
+    for pop_idx in range(len(record.populations)):
+        het = calculate_heterozygosity(record, locus_idx, pop_idx)
+        print(f"  Population {pop_idx + 1}: {het:.3f}")
+```
+
+### Number of Alleles
+
+```python
+def count_alleles(record, locus_idx, pop_idx):
+    """Count unique alleles at a locus in a population."""
+    alleles = set()
+    
+    for indiv_name, allele_list in record.populations[pop_idx]:
+        for allele in allele_list[locus_idx]:
+            if allele is not None:
+                alleles.add(allele)
+    
+    return len(alleles)
+
+# Count alleles
+for locus_idx, locus_name in enumerate(record.loci_list):
+    print(f"\n{locus_name} allele counts:")
+    for pop_idx in range(len(record.populations)):
+        n_alleles = count_alleles(record, locus_idx, pop_idx)
+        print(f"  Population {pop_idx + 1}: {n_alleles} alleles")
+```
+
+## Working with Different Data Types
+
+### Microsatellite Data
+
+```python
+# Microsatellites typically use 2 or 3-digit codes
+# Example: 153/157 might be coded as 153157 or 0153_0157
+
+def parse_microsatellite_size(allele, marker_len):
+    """Convert allele code to fragment size."""
+    if allele is None:
+        return None
+    return allele  # Already in numeric form
+
+# Access microsatellite data
+with open('microsatellite.gen') as handle:
+    record = GenePop.read(handle)
+
+for indiv_name, alleles in record.populations[0]:
+    for locus_idx, (a1, a2) in enumerate(alleles):
+        locus = record.loci_list[locus_idx]
+        size1 = parse_microsatellite_size(a1, record.marker_len)
+        size2 = parse_microsatellite_size(a2, record.marker_len)
+        print(f"{indiv_name} {locus}: {size1}/{size2}")
+```
+
+### SNP Data
+
+```python
+# SNPs are typically coded as 11, 12, or 22 for biallelic markers
+# Where 1 = reference allele, 2 = alternate allele
+
+def decode_snp(allele, marker_len=2):
+    """Decode SNP genotype."""
+    if allele is None:
+        return None
+    
+    if marker_len == 2:
+        # Two-digit format: 11, 12, 22
+        a1 = allele // 10
+        a2 = allele % 10
+    else:
+        # Three-digit format: 001001, 001002, 002002
+        a1 = allele // 1000
+        a2 = allele % 1000
+    
+    return (a1, a2)
+
+# Example usage
+allele_code = 12  # Heterozygote
+a1, a2 = decode_snp(allele_code)
+print(f"Genotype: {a1}/{a2}")
+```
+
+## Best Practices
+
+1. **Validate input files** before analysis to catch format errors
+2. **Handle missing data** appropriately (represented as `None`)
+3. **Use FileParser** for large datasets to conserve memory
+4. **Check marker length** to correctly interpret allele codes
+5. **Maintain consistency** when removing loci or populations
+6. **Document transformations** when converting between formats
+7. **Verify population IDs** match your metadata
+
+## Common Issues
+
+### File Format Errors
+
+```python
+# GenePop.read() will raise ValueError for invalid files
+try:
+    with open('data.gen') as handle:
+        record = GenePop.read(handle)
+except ValueError as e:
+    print(f"Format error: {e}")
+    # Common issues:
+    # - Missing "Pop" separator
+    # - Inconsistent allele field lengths
+    # - Invalid characters in allele codes
+```
+
+### Missing Data
+
+```python
+# Handle missing data (represented as 0 in file, None in Python)
+for pop in record.populations:
+    for indiv_name, alleles in pop:
+        for allele_tuple in alleles:
+            # Check for missing data
+            if None in allele_tuple:
+                # Handle missing data appropriately
+                pass
+```
+
+## Related Tools
+
+Bio.PopGen works well with:
+
+- **GenePop software** - Population genetics analysis ([website](http://wbiomed.curtin.edu.au/genepop/))
+- **Arlequin** - Population genetics software
+- **Structure** - Population structure analysis
+- **NumPy/SciPy** - Statistical analysis of results
+
+## External Resources
+
+- [GenePop format specification](http://wbiomed.curtin.edu.au/genepop/help_input.html)
+- [GenePop software manual](http://wbiomed.curtin.edu.au/genepop/)
+- Population genetics textbooks for statistical methods

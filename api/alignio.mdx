@@ -1,0 +1,355 @@
+---
+title: Bio.AlignIO
+description: API reference for the Bio.AlignIO module for reading and writing alignment files
+---
+
+# Bio.AlignIO
+
+Multiple sequence alignment input/output as alignment objects.
+
+## Overview
+
+The `Bio.AlignIO` module provides a simple uniform interface for reading and writing multiple sequence alignment files in various formats. The interface is deliberately similar to `Bio.SeqIO`.
+
+## Functions
+
+### parse()
+
+Iterate over an alignment file as MultipleSeqAlignment objects.
+
+```python
+parse(handle, format, seq_count=None)
+```
+
+<ParamField path="handle" type="str | file handle" required>
+  File handle or filename containing alignments to parse.
+</ParamField>
+
+<ParamField path="format" type="str" required>
+  Lower case string describing the file format (e.g., "fasta", "clustal", "phylip").
+</ParamField>
+
+<ParamField path="seq_count" type="int" optional>
+  Optional number of sequences expected in each alignment. Recommended for FASTA format files.
+</ParamField>
+
+**Returns:** Iterator yielding `MultipleSeqAlignment` objects.
+
+**Example:**
+
+```python
+from Bio import AlignIO
+
+for alignment in AlignIO.parse("alignments.phy", "phylip"):
+    print(f"Alignment length: {alignment.get_alignment_length()}")
+    print(f"Number of sequences: {len(alignment)}")
+```
+
+### read()
+
+Read a single alignment from a file.
+
+```python
+read(handle, format, seq_count=None)
+```
+
+<ParamField path="handle" type="str | file handle" required>
+  File handle or filename.
+</ParamField>
+
+<ParamField path="format" type="str" required>
+  Lower case string describing the file format.
+</ParamField>
+
+<ParamField path="seq_count" type="int" optional>
+  Optional number of sequences expected in the alignment.
+</ParamField>
+
+**Returns:** `MultipleSeqAlignment` object.
+
+**Raises:** `ValueError` if the file contains zero or more than one alignment.
+
+**Example:**
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("example.aln", "clustal")
+print(f"Alignment length: {alignment.get_alignment_length()}")
+
+for record in alignment:
+    print(f"{record.id}: {record.seq}")
+```
+
+### write()
+
+Write alignments to a file.
+
+```python
+write(alignments, handle, format)
+```
+
+<ParamField path="alignments" type="list[MultipleSeqAlignment] | MultipleSeqAlignment | iterator" required>
+  A list or iterator of MultipleSeqAlignment objects, or a single alignment.
+</ParamField>
+
+<ParamField path="handle" type="str | file handle" required>
+  File handle or filename to write to.
+</ParamField>
+
+<ParamField path="format" type="str" required>
+  Lower case string describing the file format.
+</ParamField>
+
+**Returns:** `int` - Number of alignments written.
+
+**Example:**
+
+```python
+from Bio import AlignIO
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+records = [
+    SeqRecord(Seq("ACTGCTAGCTAG"), id="seq1"),
+    SeqRecord(Seq("ACTGCTAGCTAT"), id="seq2"),
+    SeqRecord(Seq("ACTGCTAGCTAA"), id="seq3")
+]
+
+alignment = MultipleSeqAlignment(records)
+AlignIO.write(alignment, "output.aln", "clustal")
+```
+
+### convert()
+
+Convert between alignment file formats.
+
+```python
+convert(in_file, in_format, out_file, out_format, molecule_type=None)
+```
+
+<ParamField path="in_file" type="str | file handle" required>
+  Input file handle or filename.
+</ParamField>
+
+<ParamField path="in_format" type="str" required>
+  Input file format (lowercase string).
+</ParamField>
+
+<ParamField path="out_file" type="str | file handle" required>
+  Output file handle or filename.
+</ParamField>
+
+<ParamField path="out_format" type="str" required>
+  Output file format (lowercase string).
+</ParamField>
+
+<ParamField path="molecule_type" type="str" optional>
+  Optional molecule type ("DNA", "RNA", or "protein"). Required for some formats like NEXUS.
+</ParamField>
+
+**Returns:** `int` - Number of alignments converted.
+
+**Example:**
+
+```python
+from Bio import AlignIO
+
+count = AlignIO.convert(
+    "input.aln", "clustal",
+    "output.phy", "phylip"
+)
+print(f"Converted {count} alignments")
+```
+
+## Supported File Formats
+
+### Input/Output Formats
+
+Formats that support both reading and writing:
+
+- **clustal** - Clustal W/X alignment format
+- **phylip** - Interlaced PHYLIP format
+- **phylip-sequential** - Sequential PHYLIP format  
+- **phylip-relaxed** - Relaxed PHYLIP format (longer names allowed)
+- **stockholm** - Stockholm format (used by Pfam)
+- **nexus** - NEXUS format
+- **fasta** - FASTA format (requires all sequences same length)
+- **maf** - Multiple Alignment Format
+- **mauve** - Mauve alignment format
+
+### Input-Only Formats
+
+Formats that can only be read:
+
+- **emboss** - EMBOSS alignment format (pairs and simple)
+- **fasta-m10** - FASTA -m 10 pairwise alignment output
+
+## MultipleSeqAlignment Class
+
+The `MultipleSeqAlignment` class (from `Bio.Align`) represents a multiple sequence alignment.
+
+### Constructor
+
+```python
+from Bio.Align import MultipleSeqAlignment
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+records = [
+    SeqRecord(Seq("ACTGCT"), id="seq1"),
+    SeqRecord(Seq("ACT-CT"), id="seq2"),
+    SeqRecord(Seq("ACTGGT"), id="seq3")
+]
+
+alignment = MultipleSeqAlignment(records)
+```
+
+### Methods
+
+#### get_alignment_length()
+
+Return the length of the alignment.
+
+```python
+get_alignment_length()
+```
+
+**Returns:** `int` - The alignment length.
+
+**Example:**
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("example.aln", "clustal")
+print(f"Length: {alignment.get_alignment_length()}")
+```
+
+## Examples
+
+### Reading Clustal Alignments
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("alignment.aln", "clustal")
+print(f"Alignment length: {alignment.get_alignment_length()}")
+print(f"Number of sequences: {len(alignment)}")
+
+for record in alignment:
+    print(f"{record.id}: {record.seq}")
+```
+
+### Reading PHYLIP Alignments
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("alignment.phy", "phylip")
+print(alignment)
+```
+
+### Reading Multiple Alignments
+
+```python
+from Bio import AlignIO
+
+alignments = list(AlignIO.parse("multiple.aln", "clustal"))
+print(f"Found {len(alignments)} alignments")
+
+for i, aln in enumerate(alignments):
+    print(f"Alignment {i+1}: {len(aln)} sequences, {aln.get_alignment_length()} bp")
+```
+
+### Writing Alignments
+
+```python
+from Bio import AlignIO
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+# Create alignment
+records = [
+    SeqRecord(Seq("ACTGCTAGCTAG"), id="Alpha"),
+    SeqRecord(Seq("ACT-CTAGCTAT"), id="Beta"),
+    SeqRecord(Seq("ACTGCTAGCTAA"), id="Gamma")
+]
+alignment = MultipleSeqAlignment(records)
+
+# Write in different formats
+AlignIO.write(alignment, "output.aln", "clustal")
+AlignIO.write(alignment, "output.phy", "phylip")
+AlignIO.write(alignment, "output.nex", "nexus")
+```
+
+### Format Conversion
+
+```python
+from Bio import AlignIO
+
+# Convert Clustal to PHYLIP
+AlignIO.convert("input.aln", "clustal", "output.phy", "phylip")
+
+# Convert PHYLIP to NEXUS (requires molecule type)
+AlignIO.convert("input.phy", "phylip", "output.nex", "nexus", "DNA")
+```
+
+### Accessing Alignment Data
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("example.aln", "clustal")
+
+# Access sequences
+for record in alignment:
+    print(f"{record.id}: {len(record)} bp")
+
+# Slice alignment (get columns)
+slice_aln = alignment[:, 10:20]
+print(f"Columns 10-20: {slice_aln.get_alignment_length()} bp")
+
+# Get specific sequence
+first_seq = alignment[0]
+print(f"First sequence: {first_seq.id}")
+```
+
+### Calculating Conservation
+
+```python
+from Bio import AlignIO
+from Bio.Align import AlignInfo
+
+alignment = AlignIO.read("example.aln", "clustal")
+summary = AlignInfo.SummaryInfo(alignment)
+
+# Get consensus sequence
+consensus = summary.dumb_consensus(threshold=0.7)
+print(f"Consensus: {consensus}")
+
+# Get position-specific information
+for i in range(alignment.get_alignment_length()):
+    column = alignment[:, i]
+    print(f"Position {i}: {column}")
+```
+
+### Reading Pairwise Alignments
+
+```python
+from Bio import AlignIO
+
+# EMBOSS format (pairwise)
+for alignment in AlignIO.parse("needle_output.txt", "emboss"):
+    print(f"Alignment score: {alignment.annotations.get('score', 'N/A')}")
+    print(f"Seq 1: {alignment[0].id}")
+    print(f"Seq 2: {alignment[1].id}")
+```
+
+## See Also
+
+- [Bio.SeqIO](/api/seqio) - Sequence file I/O
+- [Bio.SeqRecord](/api/seqrecord) - Sequence record objects
+- [Bio.Seq](/api/seq) - Sequence objects

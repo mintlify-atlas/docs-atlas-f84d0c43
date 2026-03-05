@@ -1,0 +1,419 @@
+---
+title: 'Tree Construction'
+description: 'Building phylogenetic trees from multiple sequence alignments'
+---
+
+## Overview
+
+The `Bio.Phylo.TreeConstruction` module provides methods for constructing phylogenetic trees from multiple sequence alignments. It supports both distance-based and character-based (parsimony) methods.
+
+## Distance-Based Methods
+
+Distance methods build trees by calculating pairwise distances between sequences.
+
+### Distance Calculation
+
+First, calculate a distance matrix from an alignment:
+
+```python
+from Bio.Phylo.TreeConstruction import DistanceCalculator
+from Bio import AlignIO
+
+# Load alignment
+aln = AlignIO.read("msa.phy", "phylip")
+
+# Create calculator with identity model
+calculator = DistanceCalculator('identity')
+dm = calculator.get_distance(aln)
+
+print(dm)
+```
+
+Output:
+```
+Alpha   0.000000
+Beta    0.230769    0.000000
+Gamma   0.384615    0.230769    0.000000
+Delta   0.538462    0.538462    0.538462    0.000000
+Epsilon 0.615385    0.384615    0.461538    0.153846    0.000000
+    Alpha   Beta    Gamma   Delta   Epsilon
+```
+
+### Available Distance Models
+
+#### DNA Models
+
+For DNA sequences:
+
+```python
+# Identity model - proportion of differing sites
+calculator = DistanceCalculator('identity')
+
+# BLAST nucleotide scoring matrix
+calculator = DistanceCalculator('blastn')
+```
+
+#### Protein Models
+
+For protein sequences, use substitution matrices:
+
+```python
+# BLOSUM62 matrix
+calculator = DistanceCalculator('blosum62')
+dm = calculator.get_distance(aln)
+
+# Other available matrices
+calculator = DistanceCalculator('pam250')
+calculator = DistanceCalculator('blosum45')
+```
+
+### UPGMA Trees
+
+UPGMA (Unweighted Pair Group Method with Arithmetic Mean) creates rooted trees:
+
+```python
+from Bio.Phylo.TreeConstruction import DistanceTreeConstructor
+
+# Create constructor
+constructor = DistanceTreeConstructor()
+
+# Build UPGMA tree
+upgma_tree = constructor.upgma(dm)
+
+print(upgma_tree)
+```
+
+Output:
+```
+Tree(rooted=True)
+    Clade(branch_length=0, name='Inner4')
+        Clade(branch_length=0.187, name='Inner1')
+            Clade(branch_length=0.077, name='Epsilon')
+            Clade(branch_length=0.077, name='Delta')
+        Clade(branch_length=0.111, name='Inner3')
+            Clade(branch_length=0.038, name='Inner2')
+                Clade(branch_length=0.115, name='Gamma')
+                Clade(branch_length=0.115, name='Beta')
+            Clade(branch_length=0.154, name='Alpha')
+```
+
+### Neighbor-Joining Trees
+
+Neighbor-Joining (NJ) creates unrooted trees:
+
+```python
+# Build NJ tree
+nj_tree = constructor.nj(dm)
+
+print(nj_tree)
+```
+
+Output:
+```
+Tree(rooted=False)
+    Clade(branch_length=0, name='Inner3')
+        Clade(branch_length=0.183, name='Alpha')
+        Clade(branch_length=0.048, name='Beta')
+        Clade(branch_length=0.048, name='Inner2')
+            Clade(branch_length=0.279, name='Inner1')
+                Clade(branch_length=0.051, name='Epsilon')
+                Clade(branch_length=0.103, name='Delta')
+            Clade(branch_length=0.144, name='Gamma')
+```
+
+### Complete Workflow
+
+Build a tree directly from alignment:
+
+```python
+from Bio.Phylo.TreeConstruction import DistanceCalculator, DistanceTreeConstructor
+from Bio import AlignIO, Phylo
+
+# Load alignment
+aln = AlignIO.read("msa.phy", "phylip")
+
+# Create calculator and constructor
+calculator = DistanceCalculator('identity')
+constructor = DistanceTreeConstructor(calculator, method='nj')
+
+# Build tree from alignment
+tree = constructor.build_tree(aln)
+
+# Visualize
+Phylo.draw_ascii(tree)
+
+# Save to file
+Phylo.write(tree, "nj_tree.nwk", "newick")
+```
+
+## Parsimony Methods
+
+Parsimony methods find trees that minimize the number of evolutionary changes.
+
+### Basic Parsimony
+
+```python
+from Bio.Phylo.TreeConstruction import ParsimonyScorer, NNITreeSearcher, ParsimonyTreeConstructor
+from Bio import AlignIO, Phylo
+
+# Load alignment
+aln = AlignIO.read("msa.phy", "phylip")
+
+# Load or create starting tree
+starting_tree = Phylo.read("nj.tre", "newick")
+
+# Create scorer and searcher
+scorer = ParsimonyScorer()
+searcher = NNITreeSearcher(scorer)
+
+# Build parsimony tree
+constructor = ParsimonyTreeConstructor(searcher, starting_tree)
+pars_tree = constructor.build_tree(aln)
+
+print(pars_tree)
+```
+
+### Parsimony Score
+
+Calculate the parsimony score of a tree:
+
+```python
+from Bio.Phylo.TreeConstruction import ParsimonyScorer
+
+scorer = ParsimonyScorer()
+score = scorer.get_score(tree, aln)
+print(f"Parsimony score: {score}")
+```
+
+### Tree Searching with NNI
+
+Nearest Neighbor Interchange (NNI) searches tree space:
+
+```python
+from Bio.Phylo.TreeConstruction import NNITreeSearcher, ParsimonyScorer
+
+# Create scorer
+scorer = ParsimonyScorer()
+
+# Create searcher
+searcher = NNITreeSearcher(scorer)
+
+# Search for best tree
+best_tree = searcher.search(starting_tree, aln)
+
+print(f"Best tree score: {scorer.get_score(best_tree, aln)}")
+```
+
+### Automatic Starting Tree
+
+If no starting tree is provided, UPGMA is used:
+
+```python
+# Constructor creates UPGMA tree automatically
+constructor = ParsimonyTreeConstructor(searcher)
+pars_tree = constructor.build_tree(aln)
+```
+
+## Working with Distance Matrices
+
+### Creating Distance Matrices
+
+Manually create a distance matrix:
+
+```python
+from Bio.Phylo.TreeConstruction import DistanceMatrix
+
+names = ['Alpha', 'Beta', 'Gamma', 'Delta']
+matrix = [[0],
+          [1, 0],
+          [2, 3, 0],
+          [4, 5, 6, 0]]
+
+dm = DistanceMatrix(names, matrix)
+print(dm)
+```
+
+### Accessing Matrix Elements
+
+```python
+# By index
+value = dm[1, 2]
+
+# By name
+value = dm['Beta', 'Gamma']
+
+# Get row
+row = dm['Alpha']
+print(row)  # [0, 1, 2, 4]
+```
+
+### Modifying Matrices
+
+```python
+# Set single value
+dm['Beta', 'Gamma'] = 4
+
+# Set entire row
+dm['Alpha'] = [0, 7, 8, 9]
+
+# Delete row/column
+del dm['Alpha']
+
+# Insert row/column
+dm.insert('Alpha', [0, 7, 8, 9], 0)
+```
+
+### Export to Phylip Format
+
+Export distance matrix for use with Phylip programs:
+
+```python
+with open("distances.txt", "w") as handle:
+    dm.format_phylip(handle)
+```
+
+## Using External Programs
+
+Call external phylogenetic programs using subprocess:
+
+### PhyML Example
+
+```python
+import subprocess
+from Bio import Phylo
+
+# Run PhyML
+cmd = "phyml -i random.phy"
+result = subprocess.run(cmd, shell=True, stdout=subprocess.PIPE, text=True)
+
+# Read result tree
+tree = Phylo.read("random.phy_phyml_tree.txt", "newick")
+Phylo.draw_ascii(tree)
+```
+
+### RAxML Example
+
+```python
+# Run RAxML
+cmd = "raxmlHPC -s alignment.phy -n output -m GTRGAMMA -p 12345"
+result = subprocess.run(cmd, shell=True, stdout=subprocess.PIPE, text=True)
+
+# Read best tree
+tree = Phylo.read("RAxML_bestTree.output", "newick")
+```
+
+### FastTree Example
+
+```python
+# Run FastTree
+cmd = "fasttree -nt alignment.fa > tree.nwk"
+result = subprocess.run(cmd, shell=True)
+
+tree = Phylo.read("tree.nwk", "newick")
+```
+
+## Alignment Preparation
+
+### From Bio.Align
+
+The new `Alignment` class is also supported:
+
+```python
+from Bio import Align
+from Bio.Phylo.TreeConstruction import DistanceCalculator
+
+aln = Align.read("msa.phy", "phylip")
+
+calculator = DistanceCalculator('identity')
+dm = calculator.get_distance(aln)
+```
+
+### From Bio.AlignIO
+
+The older `MultipleSeqAlignment` class works too:
+
+```python
+from Bio import AlignIO
+from Bio.Phylo.TreeConstruction import DistanceCalculator
+
+aln = AlignIO.read("msa.phy", "phylip")
+
+calculator = DistanceCalculator('identity')
+dm = calculator.get_distance(aln)
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Choose the Right Method">
+    - **UPGMA**: Simple, assumes molecular clock, produces rooted trees
+    - **Neighbor-Joining**: More accurate, no clock assumption, unrooted trees
+    - **Parsimony**: Character-based, good for small to medium datasets
+  </Accordion>
+
+  <Accordion title="Distance Models">
+    - Use **identity** for quick analyses
+    - Use **substitution matrices** (BLOSUM62, PAM250) for protein sequences
+    - Consider evolutionary models for DNA (though limited in Biopython)
+  </Accordion>
+
+  <Accordion title="Tree Validation">
+    ```python
+    # Check if tree is valid
+    if tree.is_bifurcating():
+        print("Valid bifurcating tree")
+    
+    # Root at midpoint for unrooted trees
+    if not tree.rooted:
+        tree.root_at_midpoint()
+    ```
+  </Accordion>
+
+  <Accordion title="Performance">
+    - Distance methods are fast, suitable for large datasets
+    - Parsimony can be slow for large alignments
+    - Consider external programs (RAxML, FastTree) for large analyses
+  </Accordion>
+</AccordionGroup>
+
+## Common Patterns
+
+### Complete Analysis Pipeline
+
+```python
+from Bio import AlignIO, Phylo
+from Bio.Phylo.TreeConstruction import DistanceCalculator, DistanceTreeConstructor
+
+# 1. Load alignment
+aln = AlignIO.read("sequences.phy", "phylip")
+
+# 2. Calculate distances
+calculator = DistanceCalculator('blosum62')
+dm = calculator.get_distance(aln)
+
+# 3. Build tree
+constructor = DistanceTreeConstructor(calculator, 'nj')
+tree = constructor.build_tree(aln)
+
+# 4. Root at midpoint
+tree.root_at_midpoint()
+
+# 5. Ladderize for display
+tree.ladderize()
+
+# 6. Save and visualize
+Phylo.write(tree, "tree.nwk", "newick")
+Phylo.draw(tree)
+```
+
+### Compare Methods
+
+```python
+# Build with both methods
+upgma_tree = constructor.upgma(dm)
+nj_tree = constructor.nj(dm)
+
+# Compare branch lengths
+print(f"UPGMA total length: {upgma_tree.total_branch_length()}")
+print(f"NJ total length: {nj_tree.total_branch_length()}")
+```

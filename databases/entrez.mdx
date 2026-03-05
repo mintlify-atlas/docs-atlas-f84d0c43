@@ -1,0 +1,505 @@
+---
+title: 'Bio.Entrez - NCBI Database Access'
+description: 'Access NCBI databases programmatically using the Entrez E-utilities'
+---
+
+## Overview
+
+The `Bio.Entrez` module provides programmatic access to NCBI's Entrez databases, including PubMed, GenBank, GEO, and many others. It uses the Entrez Programming Utilities (E-utilities) to search, retrieve, and analyze biological data.
+
+**Source:** `Bio/Entrez/__init__.py:12`
+
+## Quick Start
+
+```python
+from Bio import Entrez
+
+# Always tell NCBI who you are
+Entrez.email = "your.name@example.com"
+
+# Search for records
+handle = Entrez.esearch(db="nucleotide", term="opuntia[ORGN]")
+record = Entrez.read(handle)
+handle.close()
+
+print(f"Found {record['Count']} records")
+print(f"IDs: {record['IdList']}")
+```
+
+**Source:** `Bio/Entrez/__init__.py:217-229`
+
+## Configuration
+
+### Required Settings
+
+Before using Entrez, you **must** set your email address:
+
+```python
+from Bio import Entrez
+Entrez.email = "A.N.Other@example.com"
+```
+
+**Source:** `Bio/Entrez/__init__.py:63`
+
+<Warning>
+The email parameter has been mandatory since June 1, 2010. NCBI will attempt to contact you at this address before blocking access if there are issues.
+</Warning>
+
+### Optional Settings
+
+#### API Key (Recommended)
+
+With an API key, you can make up to 10 requests per second (vs. 3 without):
+
+```python
+Entrez.api_key = "your_api_key_here"
+```
+
+**Source:** `Bio/Entrez/__init__.py:65-67`
+
+#### Tool Name
+
+Specify your application name:
+
+```python
+Entrez.tool = "MyResearchScript"
+```
+
+**Source:** `Bio/Entrez/__init__.py:64`
+
+#### Rate Limiting
+
+Configure retry behavior:
+
+```python
+Entrez.max_tries = 3              # Number of retry attempts
+Entrez.sleep_between_tries = 15   # Seconds to wait between retries
+```
+
+**Source:** `Bio/Entrez/__init__.py:68-71`
+
+## Core Functions
+
+### ESearch - Search Databases
+
+Search for records and retrieve primary IDs:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+handle = Entrez.esearch(
+    db="nucleotide",
+    term="opuntia[ORGN] AND accD",
+    retmax=10
+)
+record = Entrez.read(handle)
+handle.close()
+
+print(f"Total results: {record['Count']}")
+for id in record['IdList']:
+    print(f"  ID: {id}")
+```
+
+**Source:** `Bio/Entrez/__init__.py:203-238`
+
+### EFetch - Retrieve Records
+
+Fetch full records by ID:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+# Fetch a GenBank record
+handle = Entrez.efetch(
+    db="nucleotide",
+    id="AY851612",
+    rettype="gb",
+    retmode="text"
+)
+record = handle.read()
+handle.close()
+print(record)
+```
+
+**Source:** `Bio/Entrez/__init__.py:169-200`
+
+<Note>
+NCBI automatically uses HTTP POST instead of GET if there are over 200 identifiers.
+</Note>
+
+#### Multiple IDs
+
+Fetch multiple records at once:
+
+```python
+# Pass IDs as a list
+handle = Entrez.efetch(
+    db="protein",
+    id=["15718680", "157427902"],
+    rettype="fasta"
+)
+
+# Or as a comma-separated string
+handle = Entrez.efetch(
+    db="protein",
+    id="15718680,157427902",
+    rettype="fasta"
+)
+```
+
+**Source:** `Bio/Entrez/__init__.py:38-47`
+
+### ESummary - Get Document Summaries
+
+Retrieve summary information for records:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+handle = Entrez.esummary(db="structure", id="19923")
+record = Entrez.read(handle)
+handle.close()
+
+print(f"ID: {record[0]['Id']}")
+print(f"Description: {record[0]['PdbDescr']}")
+```
+
+**Source:** `Bio/Entrez/__init__.py:314-344`
+
+### ELink - Find Related Records
+
+Find links between database entries:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+# Find related PubMed articles
+handle = Entrez.elink(
+    dbfrom="pubmed",
+    id="19304878",
+    linkname="pubmed_pubmed"
+)
+record = Entrez.read(handle)
+handle.close()
+
+# Extract linked IDs
+linked_ids = [link["Id"] for link in record[0]["LinkSetDb"][0]["Link"]]
+print(f"Found {len(linked_ids)} related articles")
+```
+
+**Source:** `Bio/Entrez/__init__.py:241-284`
+
+<Warning>
+ELink handles multiple IDs differently than other E-utilities. Pass multiple IDs as a list for one-to-one mapping, not as a comma-delimited string.
+</Warning>
+
+### EInfo - Database Information
+
+Get information about available databases:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+# List all databases
+handle = Entrez.einfo()
+record = Entrez.read(handle)
+handle.close()
+print(record["DbList"])
+
+# Get info about a specific database
+handle = Entrez.einfo(db="pubmed")
+record = Entrez.read(handle)
+handle.close()
+
+print(f"Database: {record['DbInfo']['Description']}")
+print(f"Record count: {record['DbInfo']['Count']}")
+print(f"Last update: {record['DbInfo']['LastUpdate']}")
+```
+
+**Source:** `Bio/Entrez/__init__.py:287-311`
+
+### EPost - Upload ID Lists
+
+Post a list of IDs for use in subsequent searches:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+id_list = ["15718680", "157427902", "11452633"]
+handle = Entrez.epost(db="protein", id=id_list)
+result = Entrez.read(handle)
+handle.close()
+
+webenv = result["WebEnv"]
+query_key = result["QueryKey"]
+
+# Use in subsequent fetch
+handle = Entrez.efetch(
+    db="protein",
+    webenv=webenv,
+    query_key=query_key,
+    rettype="fasta"
+)
+```
+
+**Source:** `Bio/Entrez/__init__.py:150-166`
+
+### ESpell - Spelling Suggestions
+
+Get spelling suggestions for search terms:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+handle = Entrez.espell(term="biopythooon")
+record = Entrez.read(handle)
+handle.close()
+
+print(f"Original: {record['Query']}")
+print(f"Suggestion: {record['CorrectedQuery']}")
+# Output: biopython
+```
+
+**Source:** `Bio/Entrez/__init__.py:347-372`
+
+### ECitMatch - Citation Matching
+
+Retrieve PubMed IDs from citation strings:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+citation = {
+    "journal_title": "proc natl acad sci u s a",
+    "year": "1991",
+    "volume": "88",
+    "first_page": "3248",
+    "author_name": "mann bj",
+    "key": "citation_1"
+}
+
+handle = Entrez.ecitmatch(db="pubmed", bdata=[citation])
+result = handle.read().strip()
+handle.close()
+
+print(result)  # Returns PMID: 2014248
+```
+
+**Source:** `Bio/Entrez/__init__.py:403-430`
+
+## Parsing Results
+
+### XML Parsing with Entrez.read()
+
+Parse XML results into Python dictionaries:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+handle = Entrez.esearch(db="nucleotide", term="biopython")
+record = Entrez.read(handle)
+handle.close()
+
+# Access parsed data
+print(record["Count"])
+print(record["IdList"])
+print(record["QueryTranslation"])
+```
+
+**Source:** `Bio/Entrez/__init__.py:433-489`
+
+### Parsing Multiple Records with Entrez.parse()
+
+For large files with multiple records, use the iterator:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+handle = Entrez.efetch(
+    db="taxonomy",
+    id="9615,9685",
+    retmode="xml"
+)
+
+for record in Entrez.parse(handle):
+    print(f"{record['TaxId']}: {record['ScientificName']}")
+    
+handle.close()
+```
+
+**Source:** `Bio/Entrez/__init__.py:114-121`
+
+### Parsing Files
+
+Parse saved XML files (must open in binary mode):
+
+```python
+from Bio import Entrez
+
+# Method 1: Let Entrez.read handle the file
+record = Entrez.read("saved_results.xml")
+
+# Method 2: Open file in binary mode
+with open("saved_results.xml", "rb") as handle:
+    record = Entrez.read(handle)
+```
+
+**Source:** `Bio/Entrez/__init__.py:433-489`
+
+## Working with Different Formats
+
+### Sequence Formats
+
+Fetch sequences in various formats:
+
+```python
+from Bio import Entrez, SeqIO
+
+Entrez.email = "your.name@example.com"
+
+# GenBank format
+handle = Entrez.efetch(
+    db="nucleotide",
+    id="EU490707",
+    rettype="gb",
+    retmode="text"
+)
+record = SeqIO.read(handle, "genbank")
+handle.close()
+
+# FASTA format
+handle = Entrez.efetch(
+    db="protein",
+    id="15718680",
+    rettype="fasta"
+)
+record = SeqIO.read(handle, "fasta")
+handle.close()
+```
+
+## Best Practices
+
+### Rate Limiting
+
+Biopython automatically enforces NCBI's rate limits:
+
+- **Without API key:** 3 requests per second
+- **With API key:** 10 requests per second
+
+**Source:** `Bio/Entrez/__init__.py:50-56`
+
+### Batch Operations
+
+For large datasets, use WebEnv and query history:
+
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.com"
+
+# Initial search
+handle = Entrez.esearch(
+    db="nucleotide",
+    term="Opuntia[ORGN]",
+    usehistory="y"
+)
+record = Entrez.read(handle)
+handle.close()
+
+webenv = record["WebEnv"]
+query_key = record["QueryKey"]
+total = int(record["Count"])
+
+# Fetch in batches
+batch_size = 100
+for start in range(0, total, batch_size):
+    handle = Entrez.efetch(
+        db="nucleotide",
+        webenv=webenv,
+        query_key=query_key,
+        retstart=start,
+        retmax=batch_size,
+        rettype="fasta"
+    )
+    data = handle.read()
+    handle.close()
+    # Process batch...
+```
+
+### Error Handling
+
+Handle network errors and retries:
+
+```python
+from Bio import Entrez
+from urllib.error import HTTPError, URLError
+
+Entrez.email = "your.name@example.com"
+Entrez.max_tries = 5
+Entrez.sleep_between_tries = 30
+
+try:
+    handle = Entrez.efetch(db="nucleotide", id="EU490707", rettype="gb")
+    record = handle.read()
+    handle.close()
+except HTTPError as e:
+    print(f"HTTP Error {e.code}: {e.reason}")
+except URLError as e:
+    print(f"Network Error: {e.reason}")
+```
+
+**Source:** `Bio/Entrez/__init__.py:564-622`
+
+## Available Databases
+
+Common NCBI databases accessible via Entrez:
+
+- `pubmed` - PubMed citations
+- `nucleotide` / `nuccore` - Nucleotide sequences
+- `protein` - Protein sequences
+- `gene` - Gene records
+- `taxonomy` - Taxonomic information
+- `structure` - 3D structures
+- `sra` - Sequence Read Archive
+- `gds` - Gene Expression Omnibus datasets
+- `snp` - SNP database
+- `genome` - Genome projects
+
+Get a full list:
+
+```python
+handle = Entrez.einfo()
+record = Entrez.read(handle)
+print(record["DbList"])
+```
+
+## Common Return Types
+
+For `efetch`, common `rettype` values:
+
+- **nucleotide/nuccore:** `fasta`, `gb`, `gbwithparts`
+- **protein:** `fasta`, `gp`, `ipg`
+- **gene:** `gene_table`, `xml`
+- **pubmed:** `medline`, `abstract`, `xml`
+- **structure:** `pdb`
+
+## Related Modules
+
+- [Bio.SeqIO](/seqio/overview) - Parse sequences from Entrez
+- [Bio.Medline](/parsing/medline) - Parse PubMed records
+- [BioSQL](/databases/biosql) - Store sequences in a database
+
+## See Also
+
+- [NCBI E-utilities Documentation](https://www.ncbi.nlm.nih.gov/books/NBK25501/)
+- [NCBI Usage Guidelines](https://www.ncbi.nlm.nih.gov/books/NBK25497/)
+- [Tutorial: Accessing NCBI Entrez](/tutorial/entrez)

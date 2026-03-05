@@ -1,0 +1,205 @@
+---
+title: Sequences
+description: Working with Seq objects for biological sequence manipulation
+---
+
+The `Seq` object is the core data structure in Biopython for representing biological sequences like DNA, RNA, and proteins. Seq objects behave similarly to Python strings but provide specialized biological methods.
+
+## Creating Sequences
+
+Create a `Seq` object by passing a string:
+
+```python
+from Bio.Seq import Seq
+
+my_seq = Seq("GATCG")
+print(my_seq)  # GATCG
+print(len(my_seq))  # 5
+```
+
+## String-like Operations
+
+Seq objects support standard Python string operations:
+
+### Indexing and Slicing
+
+```python
+from Bio.Seq import Seq
+
+my_seq = Seq("GATCGATGGGCCTATATAGGATCGAAAATCGC")
+
+# Access individual letters
+print(my_seq[0])  # G (first letter)
+print(my_seq[-1])  # C (last letter)
+
+# Slice sequences
+print(my_seq[4:12])  # Seq('GATGGGCC')
+print(my_seq[0::3])  # Every third position
+print(my_seq[::-1])  # Reverse the sequence
+```
+
+### Searching and Counting
+
+```python
+# Count occurrences (non-overlapping)
+print(my_seq.count("G"))  # 9
+
+# Find subsequences
+print(my_seq.find("ATG"))  # 3
+print(my_seq.rfind("CC"))  # 29
+
+# Check if subsequence exists
+print("GATC" in my_seq)  # True
+```
+
+### Case Conversion
+
+```python
+dna_seq = Seq("acgtACGT")
+print(dna_seq.upper())  # Seq('ACGTACGT')
+print(dna_seq.lower())  # Seq('acgtacgt')
+```
+
+## Biological Operations
+
+### Complement and Reverse Complement
+
+For nucleotide sequences:
+
+```python
+from Bio.Seq import Seq
+
+my_seq = Seq("GATCGATGGGCCTATATAGGATCGAAAATCGC")
+print(my_seq.complement())
+# Seq('CTAGCTACCCGGATATATCCTAGCTTTTAGCG')
+
+print(my_seq.reverse_complement())
+# Seq('GCGATTTTCGATCCTATATAGGCCCATCGATC')
+```
+
+### Transcription
+
+Convert DNA to RNA (T → U):
+
+```python
+coding_dna = Seq("ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
+messenger_rna = coding_dna.transcribe()
+print(messenger_rna)
+# Seq('AUGGCCAUUGUAAUGGGCCGCUGAAAGGGUGCCCGAUAG')
+
+# Back-transcription (U → T)
+print(messenger_rna.back_transcribe())
+# Seq('ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG')
+```
+
+### Translation
+
+Translate nucleotide sequences to protein:
+
+```python
+messenger_rna = Seq("AUGGCCAUUGUAAUGGGCCGCUGAAAGGGUGCCCGAUAG")
+print(messenger_rna.translate())
+# Seq('MAIVMGR*KGAR*')
+
+# Translate from coding DNA
+coding_dna = Seq("ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
+print(coding_dna.translate())
+# Seq('MAIVMGR*KGAR*')
+```
+
+#### Translation Options
+
+```python
+# Use different genetic codes
+coding_dna.translate(table="Vertebrate Mitochondrial")
+coding_dna.translate(table=2)  # Same as above
+
+# Stop at first stop codon
+print(coding_dna.translate(to_stop=True))
+# Seq('MAIVMGR')
+
+# Custom stop symbol
+coding_dna.translate(stop_symbol="@")
+
+# Treat as complete CDS (handles alternative start codons)
+gene = Seq("GTGAAAAAGATGCAATCTATCGTACTCGCACTTTCCCTGGTTCTGGTCGCTCCCATGGCA")
+print(gene.translate(table="Bacterial", cds=True))
+# Seq('MKKMQSIVLALSLVLVAPMAAQAAEITLVPSVKLQIGDRDNRGYYWDGGHWRDHGWWKHI...')
+```
+
+## Sequence Concatenation
+
+Combine sequences by adding them:
+
+```python
+seq1 = Seq("ACGT")
+seq2 = Seq("AACCGG")
+print(seq1 + seq2)  # Seq('ACGTAACCGG')
+
+# Join multiple sequences
+contigs = [Seq("ATG"), Seq("ATCCCG"), Seq("TTGCA")]
+spacer = Seq("N" * 10)
+print(spacer.join(contigs))
+# Seq('ATGNNNNNNNNNNATCCCGNNNNNNNNNNTTGCA')
+```
+
+## MutableSeq Objects
+
+Seq objects are immutable. Use `MutableSeq` for in-place modifications:
+
+```python
+from Bio.Seq import MutableSeq
+
+mutable_seq = MutableSeq("GCCATTGTAATGGGCCGCTGAAAGGGTGCCCGA")
+mutable_seq[5] = "C"  # Modify position
+print(mutable_seq)  # MutableSeq('GCCATCGTAATGGGCCGCTGAAAGGGTGCCCGA')
+
+mutable_seq.remove("T")  # Remove first occurrence
+mutable_seq.reverse()  # Reverse in place
+
+# Convert back to immutable Seq
+from Bio.Seq import Seq
+new_seq = Seq(mutable_seq)
+```
+
+## Undefined Sequences
+
+Represent sequences of known length but unknown content:
+
+```python
+from Bio.Seq import Seq
+
+unknown_seq = Seq(None, 10)  # Length 10, undefined content
+print(len(unknown_seq))  # 10
+# Accessing content raises UndefinedSequenceError
+```
+
+## Working with Strings
+
+Convert between Seq objects and strings:
+
+```python
+my_seq = Seq("GATCGATGGGCCTATATAGGATCGAAAATCGC")
+
+# Convert to string
+seq_string = str(my_seq)
+
+# Use module-level functions
+from Bio.Seq import reverse_complement, transcribe, translate
+
+my_string = "GCTGTTATGGGTCGTTGGAAGGGTGGTCGTGCTGCTGGTTAG"
+print(reverse_complement(my_string))
+print(transcribe(my_string))
+print(translate(my_string))
+```
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="SeqRecords" icon="bookmark" href="/core/seq-records">
+    Sequences with annotations
+  </Card>
+  <Card title="SeqFeatures" icon="location-dot" href="/core/seq-features">
+    Feature locations on sequences
+  </Card>
+</CardGroup>

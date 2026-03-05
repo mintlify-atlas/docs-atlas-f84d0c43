@@ -1,0 +1,358 @@
+---
+title: Supported File Formats
+description: Complete list of sequence formats supported by Bio.SeqIO
+---
+
+## Format Overview
+
+`Bio.SeqIO` supports a wide range of sequence file formats. Format names are **lowercase strings** - always use lowercase when specifying formats.
+
+<Note>
+Not all formats support both reading and writing. Some formats can only be read.
+</Note>
+
+## Common Sequence Formats
+
+### FASTA
+
+**Format name:** `fasta`
+
+The most common sequence format. Each record starts with `>` followed by an identifier line, then sequence data on subsequent lines (from `Bio/SeqIO/__init__.py:272`):
+
+```
+>gi|2765658|emb|Z78533.1|CIZ78533 C.irapeanum 5.8S rRNA
+CGTAACAAGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTGATGAGACCGTGGAATAAA
+CGATCGAGTGAATCCGGAGGACCGGTGTACTCAGCTCACCGGGGGCATTGCTCCCGTGGT
+```
+
+**Variants:**
+- `fasta-2line` - Strict two-line format (no wrapping)
+
+**Reading FASTA:**
+```python
+from Bio import SeqIO
+
+for record in SeqIO.parse("sequences.fasta", "fasta"):
+    print(record.id, len(record.seq))
+```
+
+**Writing FASTA:**
+```python
+SeqIO.write(records, "output.fasta", "fasta")
+```
+
+### FASTQ
+
+**Format name:** `fastq` (or `fastq-sanger`)
+
+FASTA-like format that includes quality scores. Each record has four lines (from `Bio/SeqIO/QualityIO.py:92`):
+
+```
+@EAS54_6_R1_2_1_413_324
+CCCTTCTTGTCTTCAGCGTTTCTCC
++
+;;3;;;;;;;;;;;;7;;;;;;;88
+```
+
+**Quality Score Variants:**
+- `fastq` or `fastq-sanger` - Standard Sanger encoding, PHRED scores, ASCII offset 33 (PHRED 0-93)
+- `fastq-solexa` - Old Solexa scores, ASCII offset 64 (Solexa -5 to 62)
+- `fastq-illumina` - Illumina 1.3-1.7, PHRED scores, ASCII offset 64 (PHRED 0-62)
+
+<Warning>
+The FASTQ variants are **incompatible**. Always verify which variant you're working with. Modern Illumina sequencers (1.8+) use standard Sanger encoding.
+</Warning>
+
+**Example:**
+```python
+from Bio import SeqIO
+
+for record in SeqIO.parse("reads.fastq", "fastq"):
+    print(record.id)
+    print(record.seq)
+    print(record.letter_annotations["phred_quality"])
+```
+
+### GenBank
+
+**Format name:** `genbank` or `gb`
+
+NCBI GenBank flat file format with extensive annotations (from `Bio/SeqIO/__init__.py:289`):
+
+```python
+from Bio import SeqIO
+
+for record in SeqIO.parse("sequence.gb", "genbank"):
+    print(record.id)
+    print(record.description)
+    print("Features:", len(record.features))
+    print("Organism:", record.annotations.get("organism"))
+```
+
+**Writing GenBank:**
+```python
+SeqIO.write(records, "output.gb", "genbank")
+```
+
+### EMBL
+
+**Format name:** `embl`
+
+EMBL flat file format, similar to GenBank but from EBI (from `Bio/SeqIO/__init__.py:271`):
+
+```python
+records = SeqIO.parse("sequence.embl", "embl")
+```
+
+### SwissProt
+
+**Format name:** `swiss`
+
+Plain text SwissProt/UniProt format (from `Bio/SeqIO/__init__.py:314`):
+
+```python
+for record in SeqIO.parse("proteins.dat", "swiss"):
+    print(record.id, record.description)
+    print("Keywords:", record.annotations.get("keywords"))
+```
+
+<Note>
+Bio.SeqIO can read SwissProt format but cannot write it.
+</Note>
+
+## Quality Score Formats
+
+### QUAL
+
+**Format name:** `qual`
+
+FASTA-like format holding PHRED quality values as space-separated integers (from `Bio/SeqIO/__init__.py:319`):
+
+```
+>EAS54_6_R1_2_1_413_324
+26 26 18 26 26 26 26 26 26 26 26 26 26 26 26 26 22 26 26
+```
+
+Often paired with FASTA files - the QUAL file provides quality scores for sequences in the FASTA file.
+
+## Alignment Formats (via Bio.AlignIO)
+
+These formats are primarily handled by `Bio.AlignIO`, but can be read via `SeqIO` to access individual sequences:
+
+- `clustal` - Clustal alignment format
+- `phylip` - PHYLIP format  
+- `stockholm` - Stockholm/Pfam format
+- `nexus` - NEXUS format
+
+## Binary and Specialized Formats
+
+### ABI
+
+**Format names:** `abi`, `abi-trim`
+
+Applied Biosystems sequencing trace format (from `Bio/SeqIO/__init__.py:263`):
+- `abi` - Raw traces
+- `abi-trim` - With quality trimming using Mott's algorithm
+
+### SFF
+
+**Format names:** `sff`, `sff-trim`
+
+Roche 454 Standard Flowgram Format (from `Bio/SeqIO/__init__.py:311`):
+- `sff` - Raw data
+- `sff-trim` - With trimming applied
+
+### TwoBit
+
+**Format name:** `twobit`
+
+UCSC's efficient binary format for nucleotide sequences. Uses 4 bits (one nibble) per nucleotide.
+
+### NIB
+
+**Format name:** `nib`
+
+UCSC's NIB format for nucleotide sequences (from `Bio/SeqIO/__init__.py:298`).
+
+## Structure File Formats
+
+### PDB Formats
+
+**Format names:**
+- `pdb-seqres` - Sequence from PDB header (no dependencies)
+- `pdb-atom` - Sequence from atomic coordinates (requires NumPy)
+- `cif-seqres` - From mmCIF _pdbx_poly_seq_scheme records  
+- `cif-atom` - From mmCIF atomic coordinates (requires NumPy)
+
+From `Bio/SeqIO/__init__.py:266` and `Bio/SeqIO/__init__.py:301`:
+
+```python
+# Get protein sequence from PDB file
+record = SeqIO.read("1A91.pdb", "pdb-seqres")
+```
+
+## Other Formats
+
+### ACE
+
+**Format name:** `ace`
+
+Reads contig sequences from ACE assembly files (from `Bio/SeqIO/__init__.py:265`).
+
+### GFA
+
+**Format names:** `gfa1`, `gfa2`
+
+Graphical Fragment Assembly formats (from `Bio/SeqIO/__init__.py:290`):
+- `gfa1` - GFA versions 1.x
+- `gfa2` - GFA version 2.0
+
+Only segment lines are parsed; linkage information is ignored.
+
+### Tab-delimited
+
+**Format name:** `tab`
+
+Simple two-column format with identifier and sequence (from `Bio/SeqIO/__init__.py:315`):
+
+```
+seq1    ACGTACGTACGT
+seq2    TGCATGCATGCA
+```
+
+### IntelliGenetics/IG
+
+**Format name:** `ig`
+
+IntelliGenetics file format, apparently same as MASE alignment format (from `Bio/SeqIO/__init__.py:294`).
+
+### PIR
+
+**Format name:** `pir`
+
+Protein Information Resource database format, a FASTA-like format introduced by NBRF (from `Bio/SeqIO/__init__.py:307`).
+
+### PHD
+
+**Format name:** `phd`
+
+Output from PHRED, used by PHRAP and CONSED (from `Bio/SeqIO/__init__.py:306`).
+
+### SeqXML
+
+**Format name:** `seqxml`
+
+Simple XML format for sequences (from `Bio/SeqIO/__init__.py:310`).
+
+### UniProt XML
+
+**Format name:** `uniprot-xml`
+
+UniProt's XML format, replacement for plain text SwissProt (from `Bio/SeqIO/__init__.py:322`).
+
+### IMGT
+
+**Format name:** `imgt`
+
+EMBL-like format from IMGT with more indented feature tables (from `Bio/SeqIO/__init__.py:296`).
+
+### SnapGene
+
+**Format name:** `snapgene`
+
+SnapGene's native format (from `Bio/SeqIO/__init__.py:313`).
+
+### XDNA
+
+**Format name:** `xdna`
+
+DNA Strider's and SerialCloner's native format (from `Bio/SeqIO/__init__.py:324`).
+
+### GCK
+
+**Format name:** `gck`
+
+Gene Construction Kit's format (from `Bio/SeqIO/__init__.py:287`).
+
+## Format Capabilities
+
+### Read-Write Support
+
+Formats that support **both reading and writing** (from `Bio/SeqIO/__init__.py:456`):
+
+- `fasta`, `fasta-2line`
+- `fastq`, `fastq-sanger`, `fastq-solexa`, `fastq-illumina`
+- `genbank`, `gb`
+- `embl`
+- `imgt`
+- `qual`
+- `phd`
+- `pir`
+- `tab`
+- `seqxml`
+- `sff`
+- `xdna`
+- `nib`
+
+### Read-Only Formats
+
+These formats can be read but **not written**:
+
+- `swiss` (SwissProt plain text)
+- `abi`, `abi-trim`
+- `ace`
+- `pdb-seqres`, `pdb-atom`
+- `cif-seqres`, `cif-atom`
+- `gfa1`, `gfa2`
+- `ig`
+- `uniprot-xml`
+- `snapgene`
+- `gck`
+- `twobit`
+
+## Format-Specific Notes
+
+### FASTA Line Wrapping
+
+Biopython wraps FASTA sequences at 60 characters by default when writing. The input line wrapping is not preserved ("round-tripping" is not guaranteed).
+
+### GenBank/EMBL Annotations
+
+Not all annotations are preserved when writing GenBank or EMBL files. Some formatting details may differ from the original.
+
+### Quality Score Encoding
+
+When working with FASTQ files, be very careful about the quality score encoding:
+
+```python
+# Correct - specify the right variant
+SeqIO.parse("illumina13.fastq", "fastq-illumina")
+SeqIO.parse("sanger.fastq", "fastq")  # or "fastq-sanger"
+```
+
+### BGZF Compression
+
+Many formats support BGZF (Blocked GZIP) compressed files for efficient random access:
+
+```python
+# Automatically detected
+records = SeqIO.index("sequences.fasta.bgz", "fasta")
+```
+
+## Checking Format Support
+
+To check if a format is supported for reading:
+
+```python
+from Bio import SeqIO
+
+# Check available formats
+print("Can read:", "fasta" in SeqIO._FormatToIterator)
+print("Can write:", "fasta" in SeqIO._FormatToWriter)
+```
+
+## See Also
+
+- [Reading and Writing](/seqio/reading-writing) - How to use parse() and write()
+- [Indexing](/seqio/indexing) - Random access for large files
+- [Overview](/seqio/overview) - Introduction to Bio.SeqIO

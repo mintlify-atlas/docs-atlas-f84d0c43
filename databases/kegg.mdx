@@ -1,0 +1,618 @@
+---
+title: 'Bio.KEGG - KEGG Database Access'
+description: 'Access KEGG pathway, genome, and enzyme databases programmatically'
+---
+
+## Overview
+
+The `Bio.KEGG` module provides access to the KEGG (Kyoto Encyclopedia of Genes and Genomes) database, which contains information about biological pathways, genomes, enzymes, and compounds. It supports both the KEGG REST API and parsing of KEGG data files.
+
+**Source:** `Bio/KEGG/REST.py:10`
+
+<Note>
+KEGG parsers are currently implemented for compound, enzyme, and map formats. Other formats can be accessed via the REST API and parsed manually.
+</Note>
+
+## Quick Start
+
+```python
+from Bio.KEGG import REST
+
+# Get information about a pathway
+handle = REST.kegg_get("hsa05200")  # Human pathways in cancer
+data = handle.read()
+print(data)
+
+# Find compounds by mass
+handle = REST.kegg_find("compound", "300-310", "mol_weight")
+results = handle.read()
+print(results)
+```
+
+**Source:** `Doc/Tutorial/chapter_kegg.rst:23-80`
+
+## KEGG REST API
+
+### kegg_info - Database Information
+
+Get statistics and information about a KEGG database:
+
+```python
+from Bio.KEGG import REST
+
+# Info about a database
+handle = REST.kegg_info("pathway")
+info = handle.read()
+handle.close()
+print(info)
+
+# Info about an organism
+handle = REST.kegg_info("hsa")  # Human
+info = handle.read()
+handle.close()
+print(info)
+```
+
+**Source:** `Bio/KEGG/REST.py:71-94`
+
+### kegg_list - List Entries
+
+List entries in a database:
+
+```python
+from Bio.KEGG import REST
+
+# List all organisms
+handle = REST.kegg_list("organism")
+organisms = handle.read()
+handle.close()
+
+# List pathways for an organism
+handle = REST.kegg_list("pathway", "hsa")  # Human pathways
+pathways = handle.read()
+handle.close()
+
+# List specific entries
+handle = REST.kegg_list(["hsa:10458", "ece:Z5100"])
+entries = handle.read()
+handle.close()
+```
+
+**Source:** `Bio/KEGG/REST.py:97-142`
+
+### kegg_find - Search Database
+
+Search for entries matching a query:
+
+```python
+from Bio.KEGG import REST
+
+# Search by keyword
+handle = REST.kegg_find("genes", "shiga")
+results = handle.read()
+handle.close()
+
+# Search compounds by formula
+handle = REST.kegg_find("compound", "C7H10O5", "formula")
+results = handle.read()
+handle.close()
+
+# Search by exact mass
+handle = REST.kegg_find("compound", "174.05", "exact_mass")
+results = handle.read()
+handle.close()
+
+# Search by molecular weight range
+handle = REST.kegg_find("compound", "300-310", "mol_weight")
+results = handle.read()
+handle.close()
+```
+
+**Source:** `Bio/KEGG/REST.py:145-189`
+
+### kegg_get - Retrieve Entries
+
+Fetch detailed information about entries:
+
+```python
+from Bio.KEGG import REST
+
+# Get a single entry
+handle = REST.kegg_get("hsa:10458")
+data = handle.read()
+handle.close()
+
+# Get multiple entries (max 10)
+handle = REST.kegg_get(["hsa:10458", "ece:Z5100"])
+data = handle.read()
+handle.close()
+
+# Get amino acid sequence
+handle = REST.kegg_get("hsa:10458", "aaseq")
+sequence = handle.read()
+handle.close()
+
+# Get nucleotide sequence
+handle = REST.kegg_get("hsa:10458", "ntseq")
+sequence = handle.read()
+handle.close()
+
+# Get pathway map as image
+handle = REST.kegg_get("hsa05200", "image")
+image_data = handle.read()
+handle.close()
+
+# Get pathway in KGML format
+handle = REST.kegg_get("hsa05200", "kgml")
+kgml = handle.read()
+handle.close()
+```
+
+**Source:** `Bio/KEGG/REST.py:192-225`
+
+<Note>
+The `kegg_get` function is limited to 10 entries per request.
+</Note>
+
+### kegg_conv - Convert Identifiers
+
+Convert between KEGG identifiers and external database IDs:
+
+```python
+from Bio.KEGG import REST
+
+# Convert KEGG gene IDs to UniProt
+handle = REST.kegg_conv("uniprot", "hsa")
+conversions = handle.read()
+handle.close()
+
+# Convert UniProt IDs to KEGG
+handle = REST.kegg_conv("hsa", "uniprot")
+conversions = handle.read()
+handle.close()
+
+# Convert KEGG compound to PubChem
+handle = REST.kegg_conv("pubchem", "compound")
+conversions = handle.read()
+handle.close()
+
+# Convert specific entries
+handle = REST.kegg_conv("ncbi-geneid", ["hsa:10458", "ece:Z5100"])
+conversions = handle.read()
+handle.close()
+```
+
+**Source:** `Bio/KEGG/REST.py:228-290`
+
+Supported conversions:
+- **Genes:** `ncbi-gi`, `ncbi-geneid`, `uniprot` ↔ KEGG organism code
+- **Compounds:** `pubchem`, `chebi` ↔ `drug`, `compound`, `glycan`
+
+### kegg_link - Find Related Entries
+
+Find links between entries in different databases:
+
+```python
+from Bio.KEGG import REST
+
+# Find pathways for a gene
+handle = REST.kegg_link("pathway", "hsa:10458")
+links = handle.read()
+handle.close()
+
+# Find genes in a pathway
+handle = REST.kegg_link("hsa", "pathway:hsa05200")
+genes = handle.read()
+handle.close()
+
+# Find related compounds
+handle = REST.kegg_link("compound", "reaction")
+links = handle.read()
+handle.close()
+```
+
+**Source:** `Bio/KEGG/REST.py:293-330`
+
+## Parsing KEGG Files
+
+### Enzyme Records
+
+Parse enzyme data:
+
+```python
+from Bio.KEGG import Enzyme
+
+# Parse from file
+with open("ec_5.4.2.2.txt") as handle:
+    record = Enzyme.read(handle)
+
+print(f"Entry: {record.entry}")
+print(f"Name: {record.name}")
+print(f"Class: {record.classname}")
+print(f"Reaction: {record.reaction}")
+print(f"Substrate: {record.substrate}")
+print(f"Product: {record.product}")
+
+# Iterate over multiple records
+with open("enzymes.txt") as handle:
+    for record in Enzyme.parse(handle):
+        print(f"{record.entry}: {record.name}")
+```
+
+**Source:** `Doc/Tutorial/chapter_kegg.rst:19-50`
+
+### Downloading and Parsing
+
+Combine REST API with parsers:
+
+```python
+from Bio.KEGG import REST, Enzyme
+import io
+
+# Download enzyme data
+handle = REST.kegg_get("ec:5.4.2.2")
+data = handle.read()
+handle.close()
+
+# Save to file
+with open("ec_5.4.2.2.txt", "w") as f:
+    f.write(data)
+
+# Parse the saved file
+with open("ec_5.4.2.2.txt") as handle:
+    record = Enzyme.read(handle)
+
+print(record.classname)
+print(record.entry)
+```
+
+**Source:** `Doc/Tutorial/chapter_kegg.rst:66-80`
+
+### Compound Records
+
+Parse compound data:
+
+```python
+from Bio.KEGG import Compound
+
+# Parse compound file
+with open("compound.txt") as handle:
+    record = Compound.read(handle)
+
+print(f"Entry: {record.entry}")
+print(f"Name: {record.name}")
+print(f"Formula: {record.formula}")
+print(f"Mass: {record.mass}")
+print(f"Pathways: {record.pathway}")
+```
+
+## Practical Examples
+
+### Example 1: Find DNA Repair Genes
+
+Extract genes involved in DNA repair pathways:
+
+```python
+from Bio.KEGG import REST
+
+# Get all human pathways
+handle = REST.kegg_list("pathway", "hsa")
+human_pathways = handle.read()
+handle.close()
+
+# Filter for repair pathways
+repair_pathways = []
+for line in human_pathways.strip().split("\n"):
+    entry, description = line.split("\t")
+    if "repair" in description.lower():
+        repair_pathways.append(entry)
+
+print(f"Found {len(repair_pathways)} repair pathways")
+
+# Get genes for each pathway
+repair_genes = []
+for pathway in repair_pathways:
+    handle = REST.kegg_get(pathway)
+    pathway_file = handle.read()
+    handle.close()
+    
+    # Parse pathway file
+    current_section = None
+    for line in pathway_file.strip().split("\n"):
+        section = line[:12].strip()
+        if section:
+            current_section = section
+        
+        if current_section == "GENE":
+            gene_identifiers, gene_description = line[12:].split("; ")
+            gene_id, gene_symbol = gene_identifiers.split()
+            
+            if gene_symbol not in repair_genes:
+                repair_genes.append(gene_symbol)
+
+print(f"Found {len(repair_genes)} unique repair genes")
+print(", ".join(repair_genes))
+```
+
+**Source:** `Doc/Tutorial/chapter_kegg.rst:82-127`
+
+### Example 2: Pathway to Gene Mapping
+
+Map pathways to their genes:
+
+```python
+from Bio.KEGG import REST
+import re
+
+def get_pathway_genes(pathway_id):
+    """Extract gene symbols from a KEGG pathway."""
+    handle = REST.kegg_get(pathway_id)
+    data = handle.read()
+    handle.close()
+    
+    genes = []
+    in_gene_section = False
+    
+    for line in data.split("\n"):
+        if line.startswith("GENE"):
+            in_gene_section = True
+        elif in_gene_section and line.startswith(" "):
+            # Gene line format: "  gene_id  symbol; description"
+            match = re.match(r'\s+(\S+)\s+(\S+);', line)
+            if match:
+                genes.append(match.group(2))
+        elif line and not line.startswith(" "):
+            in_gene_section = False
+    
+    return genes
+
+# Get genes for cancer pathways
+cancer_pathway = "hsa05200"
+genes = get_pathway_genes(cancer_pathway)
+print(f"Found {len(genes)} genes in pathway {cancer_pathway}")
+```
+
+### Example 3: Enzyme Classification
+
+Analyze enzyme classifications:
+
+```python
+from Bio.KEGG import REST, Enzyme
+import io
+
+# Get enzyme data
+enzyme_id = "ec:5.4.2.2"
+handle = REST.kegg_get(enzyme_id)
+data = handle.read()
+handle.close()
+
+# Parse enzyme record
+record = Enzyme.read(io.StringIO(data))
+
+print(f"Enzyme: {record.entry}")
+print(f"Name: {record.name}")
+print(f"Classification:")
+for level in record.classname:
+    print(f"  {level}")
+
+if hasattr(record, 'genes'):
+    print(f"\nGenes:")
+    for gene in record.genes:
+        print(f"  {gene}")
+```
+
+### Example 4: Convert to External Databases
+
+Map KEGG genes to UniProt:
+
+```python
+from Bio.KEGG import REST
+
+# Get human gene to UniProt mappings
+handle = REST.kegg_conv("uniprot", "hsa")
+conversions = handle.read()
+handle.close()
+
+# Parse conversions
+kegg_to_uniprot = {}
+for line in conversions.strip().split("\n"):
+    kegg_id, uniprot_id = line.split("\t")
+    kegg_to_uniprot[kegg_id] = uniprot_id
+
+print(f"Mapped {len(kegg_to_uniprot)} KEGG genes to UniProt")
+
+# Look up specific gene
+gene_id = "hsa:10458"
+if gene_id in kegg_to_uniprot:
+    print(f"{gene_id} → {kegg_to_uniprot[gene_id]}")
+```
+
+## Rate Limiting
+
+KEGG enforces rate limiting (3 requests per second):
+
+```python
+from Bio.KEGG import REST
+import time
+
+# Biopython automatically handles rate limiting
+pathway_ids = ["hsa05200", "hsa05210", "hsa05212"]
+
+for pathway_id in pathway_ids:
+    # No need to manually add delays
+    handle = REST.kegg_get(pathway_id)
+    data = handle.read()
+    handle.close()
+    process_pathway(data)
+```
+
+**Source:** `Bio/KEGG/REST.py:24-25`
+
+<Note>
+Biopython's KEGG module automatically enforces the 3 requests per second limit.
+</Note>
+
+## KGML Pathway Parsing
+
+KEGG provides pathway maps in KGML (KEGG Markup Language) format:
+
+```python
+from Bio.KEGG import REST
+from Bio.KEGG.KGML import KGML_parser
+
+# Download pathway in KGML format
+handle = REST.kegg_get("hsa05200", "kgml")
+kgml_data = handle.read()
+handle.close()
+
+# Save to file
+with open("pathway.xml", "w") as f:
+    f.write(kgml_data)
+
+# Parse KGML
+pathway = KGML_parser.read(open("pathway.xml"))
+
+print(f"Pathway: {pathway.name}")
+print(f"Organism: {pathway.org}")
+print(f"Number of entries: {len(pathway.entries)}")
+print(f"Number of relations: {len(pathway.relations)}")
+
+# Analyze pathway components
+for entry in pathway.entries.values():
+    print(f"{entry.type}: {entry.name}")
+```
+
+**Source:** `Bio/KEGG/KGML/KGML_parser.py`
+
+## Common Database Codes
+
+### Organism Codes
+
+- `hsa` - Homo sapiens (human)
+- `mmu` - Mus musculus (mouse)
+- `rno` - Rattus norvegicus (rat)
+- `dme` - Drosophila melanogaster (fruit fly)
+- `sce` - Saccharomyces cerevisiae (yeast)
+- `eco` - Escherichia coli
+
+Get full list:
+```python
+handle = REST.kegg_list("organism")
+organisms = handle.read()
+print(organisms)
+```
+
+### Database Names
+
+- `pathway` - Pathway maps
+- `brite` - BRITE hierarchies
+- `module` - Pathway modules
+- `disease` - Disease entries
+- `drug` - Drug entries
+- `compound` - Compound entries
+- `glycan` - Glycan entries
+- `reaction` - Reaction entries
+- `enzyme` - Enzyme entries
+- `genes` - Gene catalogs
+
+## API URL Format
+
+The REST API uses a simple URL pattern:
+
+```python
+# These are equivalent:
+REST.kegg_list(["hsa:10458", "ece:Z5100"])
+# → https://rest.kegg.jp/list/hsa:10458+ece:Z5100
+
+REST.kegg_find("compound", "300-310", "mol_weight")
+# → https://rest.kegg.jp/find/compound/300-310/mol_weight
+
+REST.kegg_get(["hsa:10458", "ece:Z5100"], "aaseq")
+# → https://rest.kegg.jp/get/hsa:10458+ece:Z5100/aaseq
+```
+
+**Source:** `Doc/Tutorial/chapter_kegg.rst:133-139`
+
+## Best Practices
+
+### Save Intermediate Results
+
+Save downloaded data to avoid repeated requests:
+
+```python
+from Bio.KEGG import REST
+import os
+
+def get_pathway_cached(pathway_id, cache_dir="kegg_cache"):
+    """Get pathway data with file caching."""
+    os.makedirs(cache_dir, exist_ok=True)
+    cache_file = os.path.join(cache_dir, f"{pathway_id}.txt")
+    
+    if os.path.exists(cache_file):
+        with open(cache_file) as f:
+            return f.read()
+    
+    # Download and cache
+    handle = REST.kegg_get(pathway_id)
+    data = handle.read()
+    handle.close()
+    
+    with open(cache_file, "w") as f:
+        f.write(data)
+    
+    return data
+
+# Use cached version
+data = get_pathway_cached("hsa05200")
+```
+
+### Batch Processing
+
+Process multiple entries efficiently:
+
+```python
+from Bio.KEGG import REST
+
+# Get multiple entries in one call (max 10)
+pathway_ids = ["hsa05200", "hsa05210", "hsa05212"]
+
+# Process in batches
+batch_size = 10
+for i in range(0, len(pathway_ids), batch_size):
+    batch = pathway_ids[i:i+batch_size]
+    handle = REST.kegg_get(batch)
+    data = handle.read()
+    handle.close()
+    # Process batch data
+```
+
+### Error Handling
+
+Handle network errors:
+
+```python
+from Bio.KEGG import REST
+from urllib.error import HTTPError
+
+try:
+    handle = REST.kegg_get("invalid_id")
+    data = handle.read()
+    handle.close()
+except HTTPError as e:
+    if e.code == 404:
+        print("Entry not found")
+    else:
+        print(f"HTTP Error: {e.code}")
+```
+
+## Related Modules
+
+- [Bio.Entrez](/databases/entrez) - Access NCBI databases
+- [Bio.UniProt](/databases/uniprot) - Access UniProt database
+- [Bio.SeqIO](/seqio/overview) - Read/write sequences
+
+## See Also
+
+- [KEGG Website](https://www.kegg.jp/)
+- [KEGG REST API Documentation](https://www.kegg.jp/kegg/rest/keggapi.html)
+- [Tutorial: KEGG Access](/tutorial/kegg)

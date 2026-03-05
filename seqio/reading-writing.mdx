@@ -1,0 +1,265 @@
+---
+title: Reading and Writing Sequences
+description: Using parse(), read(), and write() functions in Bio.SeqIO
+---
+
+## Reading Sequences
+
+### parse() - For Multiple Records
+
+Use `Bio.SeqIO.parse()` to read files containing one or more sequences. It returns an iterator of `SeqRecord` objects (from `Bio/SeqIO/__init__.py:618`):
+
+```python
+from Bio import SeqIO
+
+for record in SeqIO.parse("ls_orchid.fasta", "fasta"):
+    print("ID %s" % record.id)
+    print("Sequence length %i" % len(record))
+```
+
+**Arguments:**
+- `handle` - File handle or filename as a string
+- `format` - Lowercase format string (e.g., "fasta", "genbank")
+- `alphabet` - Deprecated, should be None
+
+### read() - For Single Records
+
+Use `Bio.SeqIO.read()` when you expect exactly one record. It raises an exception if the file contains zero or multiple records (from `Bio/SeqIO/__init__.py:675`):
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("Fasta/f001", "fasta")
+print("%s %i" % (record.id, len(record)))
+```
+
+Output:
+```
+gi|3318709|pdb|1A91| 79
+```
+
+**When to use:**
+- GenBank files for single bacterial genomes or chromosomes
+- Single sequence downloads from the internet
+- Any file that should contain exactly one record
+
+### Getting Just the First Record
+
+If you want only the first record from a multi-record file, use `next()` (from `Bio/SeqIO/__init__.py:61`):
+
+```python
+from Bio import SeqIO
+
+record = next(SeqIO.parse("Fasta/f002", "fasta"))
+print("%s %i" % (record.id, len(record)))
+```
+
+Output:
+```
+gi|1348912|gb|G26680|G26680 633
+```
+
+<Warning>
+Using `next()` silently ignores any additional records. If you need to ensure there's only one record, use `SeqIO.read()` instead.
+</Warning>
+
+## Working with File Handles
+
+You can use file handles instead of filenames for more control:
+
+```python
+from Bio import SeqIO
+
+# Using with statement (recommended)
+with open("ls_orchid.gbk") as handle:
+    for record in SeqIO.parse(handle, "genbank"):
+        print(record.id)
+
+# Or manual handle management
+handle = open("ls_orchid.gbk")
+records = list(SeqIO.parse(handle, "genbank"))
+handle.close()
+```
+
+## Parsing Strings
+
+To parse sequence data from a string, use `StringIO` (from `Bio/SeqIO/__init__.py:643`):
+
+```python
+from Bio import SeqIO
+from io import StringIO
+
+data = ">Alpha\nACCGGATGTA\n>Beta\nAGGCTCGGTTA\n"
+for record in SeqIO.parse(StringIO(data), "fasta"):
+    print("%s %s" % (record.id, record.seq))
+```
+
+Output:
+```
+Alpha ACCGGATGTA
+Beta AGGCTCGGTTA
+```
+
+## Writing Sequences
+
+### Basic Writing
+
+Use `Bio.SeqIO.write()` to write sequences to a file (from `Bio/SeqIO/__init__.py:564`):
+
+```python
+from Bio import SeqIO
+
+records = SeqIO.parse("input.fasta", "fasta")
+count = SeqIO.write(records, "output.fasta", "fasta")
+print("Wrote %i records" % count)
+```
+
+**Arguments:**
+- `sequences` - List or iterator of `SeqRecord` objects, or a single `SeqRecord`
+- `handle` - File handle or filename as a string
+- `format` - Lowercase output format string
+
+**Returns:** The number of records written
+
+<Warning>
+If the output file already exists, it will be overwritten without warning!
+</Warning>
+
+### Writing with File Handles
+
+```python
+from Bio import SeqIO
+
+records = [record1, record2, record3]  # SeqRecord objects
+
+with open("example.faa", "w") as handle:
+    SeqIO.write(records, handle, "fasta")
+```
+
+### Writing a Single Record
+
+You can write a single `SeqRecord` directly:
+
+```python
+from Bio import SeqIO
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+record = SeqRecord(
+    Seq("MKQHKAMIVALIVICITAVVAALVTRKDLCEVHIRTGQTEVAVF"),
+    id="YP_025292.1",
+    description="HokC"
+)
+
+SeqIO.write(record, "output.fasta", "fasta")
+```
+
+## Converting Between Formats
+
+### Using parse() and write()
+
+Combine `parse()` and `write()` for format conversion:
+
+```python
+from Bio import SeqIO
+
+records = SeqIO.parse("ls_orchid.gbk", "genbank")
+count = SeqIO.write(records, "ls_orchid.fasta", "fasta")
+print("Converted %i records" % count)
+```
+
+### Using convert() - Recommended
+
+The `convert()` function is more efficient for simple conversions (from `Bio/SeqIO/__init__.py:1086`):
+
+```python
+from Bio import SeqIO
+
+count = SeqIO.convert("ls_orchid.gbk", "genbank", 
+                     "ls_orchid.fasta", "fasta")
+print("Converted %i records" % count)
+```
+
+The `convert()` function may use format-specific optimizations and is faster for some conversions.
+
+### Conversion Example: FASTQ to FASTA
+
+```python
+from Bio import SeqIO
+from io import StringIO
+
+handle = StringIO("")
+SeqIO.convert("Quality/example.fastq", "fastq", handle, "fasta")
+print(handle.getvalue())
+```
+
+Output:
+```
+>EAS54_6_R1_2_1_413_324
+CCCTTCTTGTCTTCAGCGTTTCTCC
+>EAS54_6_R1_2_1_540_792
+TTGGCAGGCCAAGGCCGATGGATCA
+>EAS54_6_R1_2_1_443_348
+GTTGCTTCTGGCGTGGGTGGGGGGG
+```
+
+<Note>
+Some conversions aren't possible because formats contain different information. For example, you can convert FASTQ to FASTA (discarding quality scores), but you cannot convert FASTA to FASTQ (no quality scores to add).
+</Note>
+
+## Filtering During Conversion
+
+Use generator expressions to filter or modify records during conversion:
+
+```python
+from Bio import SeqIO
+
+# Only write sequences longer than 500bp
+records = SeqIO.parse("input.fasta", "fasta")
+long_sequences = (rec for rec in records if len(rec) > 500)
+SeqIO.write(long_sequences, "long_sequences.fasta", "fasta")
+```
+
+## Error Handling
+
+### No Records Found
+
+```python
+try:
+    record = SeqIO.read("empty.fasta", "fasta")
+except ValueError as e:
+    print(e)  # "No records found in handle"
+```
+
+### Multiple Records Found
+
+```python
+try:
+    record = SeqIO.read("multiple.fasta", "fasta")
+except ValueError as e:
+    print(e)  # "More than one record found in handle"
+```
+
+### Invalid Format Name
+
+```python
+try:
+    SeqIO.parse("file.txt", "InvalidFormat")
+except ValueError as e:
+    print(e)  # "Format string 'InvalidFormat' should be lower case"
+```
+
+## Best Practices
+
+1. **Use iterators for large files** - Don't convert to a list unless necessary
+2. **Use `with` statements** - Ensures files are properly closed
+3. **Use lowercase format names** - Format strings must be lowercase
+4. **Use `read()` for single records** - It validates that only one record exists
+5. **Check return values** - `write()` returns the count of records written
+6. **Use `convert()` for simple conversions** - It's optimized and more concise
+
+## See Also
+
+- [File Formats](/seqio/file-formats) - Complete list of supported formats
+- [Indexing](/seqio/indexing) - Random access to large files
+- [Overview](/seqio/overview) - Introduction to Bio.SeqIO

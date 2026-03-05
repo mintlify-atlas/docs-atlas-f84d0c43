@@ -1,0 +1,326 @@
+---
+title: Structural Superimposition
+description: Align protein structures and calculate RMSD using the Superimposer class
+---
+
+Bio.PDB provides tools for superimposing protein structures to minimize root-mean-square deviation (RMSD). This is essential for structural comparison and alignment.
+
+## Superimposer Class
+
+The Superimposer class uses singular value decomposition (SVD) to find the optimal rotation and translation that minimizes RMSD between two sets of atoms.
+
+### Basic Usage
+
+```python
+from Bio.PDB import PDBParser, Superimposer
+
+# Parse two structures
+parser = PDBParser()
+structure1 = parser.get_structure("ref", "reference.pdb")
+structure2 = parser.get_structure("sample", "sample.pdb")
+
+# Get CA atoms from both structures
+ref_atoms = []
+sample_atoms = []
+
+for ref_res, sample_res in zip(structure1.get_residues(), 
+                                structure2.get_residues()):
+    if ref_res.has_id("CA") and sample_res.has_id("CA"):
+        ref_atoms.append(ref_res["CA"])
+        sample_atoms.append(sample_res["CA"])
+
+# Create Superimposer and calculate transformation
+super_imposer = Superimposer()
+super_imposer.set_atoms(ref_atoms, sample_atoms)
+
+# Get RMSD
+print(f"RMSD: {super_imposer.rms:.2f} Angstroms")
+```
+
+## Superimposer Methods
+
+### set_atoms(fixed, moving)
+
+Calculates the rotation and translation to superimpose the moving atoms onto the fixed atoms:
+
+```python
+super_imposer = Superimposer()
+super_imposer.set_atoms(fixed_atoms, moving_atoms)
+```
+
+**Requirements**:
+- Both atom lists must have the same length
+- Lists should contain Atom objects
+- Atoms should be in corresponding order
+
+### apply(atom_list)
+
+Applies the calculated transformation to a list of atoms:
+
+```python
+# Apply transformation to all atoms in structure2
+super_imposer.apply(list(structure2.get_atoms()))
+```
+
+This modifies the atomic coordinates in place.
+
+### Getting Results
+
+```python
+# Get RMSD
+rmsd = super_imposer.rms
+
+# Get rotation matrix and translation vector
+rotation, translation = super_imposer.rotran
+```
+
+## Complete Example: Structure Alignment
+
+```python
+from Bio.PDB import PDBParser, Superimposer, PDBIO
+
+def align_structures(ref_file, sample_file, output_file):
+    """Align sample structure to reference and save result."""
+    
+    # Parse structures
+    parser = PDBParser(QUIET=True)
+    ref_structure = parser.get_structure("reference", ref_file)
+    sample_structure = parser.get_structure("sample", sample_file)
+    
+    # Extract CA atoms from first chain of each structure
+    ref_model = ref_structure[0]
+    sample_model = sample_structure[0]
+    
+    ref_chain = ref_model.child_list[0]
+    sample_chain = sample_model.child_list[0]
+    
+    ref_atoms = []
+    sample_atoms = []
+    
+    # Get corresponding CA atoms
+    for ref_res in ref_chain:
+        if ref_res.has_id("CA"):
+            # Find corresponding residue in sample
+            res_id = ref_res.get_id()
+            if sample_chain.has_id(res_id):
+                sample_res = sample_chain[res_id]
+                if sample_res.has_id("CA"):
+                    ref_atoms.append(ref_res["CA"])
+                    sample_atoms.append(sample_res["CA"])
+    
+    print(f"Aligning {len(ref_atoms)} CA atoms")
+    
+    # Perform superimposition
+    super_imposer = Superimposer()
+    super_imposer.set_atoms(ref_atoms, sample_atoms)
+    
+    print(f"RMSD: {super_imposer.rms:.3f} Angstroms")
+    
+    # Apply transformation to all atoms in sample structure
+    super_imposer.apply(list(sample_structure.get_atoms()))
+    
+    # Save aligned structure
+    io = PDBIO()
+    io.set_structure(sample_structure)
+    io.save(output_file)
+    
+    return super_imposer.rms
+
+# Use the function
+rmsd = align_structures("reference.pdb", "sample.pdb", "aligned.pdb")
+```
+
+## Aligning Specific Regions
+
+### Align Active Site Residues
+
+```python
+# Define active site residue numbers
+active_site = [45, 67, 89, 112, 156]
+
+ref_atoms = []
+sample_atoms = []
+
+for res_num in active_site:
+    ref_res = ref_chain[res_num]
+    sample_res = sample_chain[res_num]
+    
+    # Use all heavy atoms in residues
+    for atom in ref_res:
+        if atom.element != "H":
+            ref_atoms.append(atom)
+    
+    for atom in sample_res:
+        if atom.element != "H":
+            sample_atoms.append(atom)
+
+super_imposer = Superimposer()
+super_imposer.set_atoms(ref_atoms, sample_atoms)
+```
+
+### Align Backbone Atoms Only
+
+```python
+backbone_atoms = ["N", "CA", "C", "O"]
+ref_atoms = []
+sample_atoms = []
+
+for ref_res, sample_res in zip(ref_chain, sample_chain):
+    for atom_name in backbone_atoms:
+        if ref_res.has_id(atom_name) and sample_res.has_id(atom_name):
+            ref_atoms.append(ref_res[atom_name])
+            sample_atoms.append(sample_res[atom_name])
+
+super_imposer = Superimposer()
+super_imposer.set_atoms(ref_atoms, sample_atoms)
+```
+
+## Multiple Structure Alignment
+
+```python
+import os
+from Bio.PDB import PDBParser, Superimposer
+
+def align_multiple_structures(reference_file, structure_files):
+    """Align multiple structures to a reference."""
+    
+    parser = PDBParser(QUIET=True)
+    ref_structure = parser.get_structure("ref", reference_file)
+    
+    # Get reference CA atoms
+    ref_atoms = []
+    for residue in ref_structure[0].get_residues():
+        if residue.has_id("CA"):
+            ref_atoms.append(residue["CA"])
+    
+    results = []
+    
+    for pdb_file in structure_files:
+        # Parse structure
+        structure = parser.get_structure(os.path.basename(pdb_file), pdb_file)
+        
+        # Get CA atoms
+        sample_atoms = []
+        for residue in structure[0].get_residues():
+            if residue.has_id("CA"):
+                sample_atoms.append(residue["CA"])
+        
+        # Align
+        if len(sample_atoms) == len(ref_atoms):
+            super_imposer = Superimposer()
+            super_imposer.set_atoms(ref_atoms, sample_atoms)
+            
+            results.append({
+                "file": pdb_file,
+                "rmsd": super_imposer.rms,
+                "n_atoms": len(ref_atoms)
+            })
+        else:
+            print(f"Skipping {pdb_file}: length mismatch")
+    
+    # Sort by RMSD
+    results.sort(key=lambda x: x["rmsd"])
+    
+    return results
+
+# Use the function
+structure_files = ["sample1.pdb", "sample2.pdb", "sample3.pdb"]
+results = align_multiple_structures("reference.pdb", structure_files)
+
+for result in results:
+    print(f"{result['file']}: RMSD = {result['rmsd']:.3f} Å "
+          f"({result['n_atoms']} atoms)")
+```
+
+## Pairwise RMSD Matrix
+
+Calculate RMSD between all pairs of structures:
+
+```python
+import numpy as np
+from Bio.PDB import PDBParser, Superimposer
+
+def calculate_rmsd_matrix(pdb_files):
+    """Calculate pairwise RMSD matrix."""
+    
+    parser = PDBParser(QUIET=True)
+    structures = []
+    
+    # Parse all structures
+    for pdb_file in pdb_files:
+        structure = parser.get_structure(pdb_file, pdb_file)
+        structures.append(structure)
+    
+    n = len(structures)
+    rmsd_matrix = np.zeros((n, n))
+    
+    # Calculate pairwise RMSDs
+    for i in range(n):
+        for j in range(i + 1, n):
+            # Get CA atoms
+            atoms_i = [res["CA"] for res in structures[i][0].get_residues() 
+                      if res.has_id("CA")]
+            atoms_j = [res["CA"] for res in structures[j][0].get_residues() 
+                      if res.has_id("CA")]
+            
+            if len(atoms_i) == len(atoms_j):
+                super_imposer = Superimposer()
+                super_imposer.set_atoms(atoms_i, atoms_j)
+                rmsd_matrix[i, j] = super_imposer.rms
+                rmsd_matrix[j, i] = super_imposer.rms
+    
+    return rmsd_matrix
+
+# Use the function
+pdb_files = ["struct1.pdb", "struct2.pdb", "struct3.pdb"]
+rmsd_matrix = calculate_rmsd_matrix(pdb_files)
+print(rmsd_matrix)
+```
+
+## CEAlign - Alternative Alignment Method
+
+Bio.PDB also provides CEAlign (Combinatorial Extension) for structural alignment:
+
+```python
+from Bio.PDB import CEAligner
+
+# Create aligner
+aligner = CEAligner()
+
+# Set reference structure
+aligner.set_reference(structure1)
+
+# Align a structure
+aligner.align(structure2)
+
+# Get alignment results
+rmsd = aligner.rms
+alignment_length = len(aligner)  # Number of aligned residues
+```
+
+CEAlign is particularly useful for:
+- Proteins with different lengths
+- Structures with large conformational changes
+- Finding the best local alignment
+
+## Tips for Successful Alignment
+
+1. **Use corresponding atoms**: Ensure atom lists are in the same order and represent equivalent positions
+
+2. **Choose appropriate atoms**:
+   - CA atoms: Quick alignment, works for most cases
+   - Backbone atoms: More accurate, still robust
+   - All atoms: Most accurate, but sensitive to side chain conformations
+
+3. **Handle missing residues**: Check for and skip residues that don't exist in both structures
+
+4. **Consider sequence alignment**: For structures with different sequences, align sequences first to identify equivalent residues
+
+5. **Apply to full structure**: After aligning on a subset (e.g., CA atoms), apply the transformation to all atoms for visualization
+
+## Common Pitfalls
+
+- **Length mismatch**: The fixed and moving atom lists must have exactly the same length
+- **Wrong ordering**: Atoms must be in corresponding order
+- **Multiple models**: Remember to select a specific model (`structure[0]`) before extracting atoms
+- **Applying transformation**: Don't forget to apply the transformation after calculating it

@@ -1,122 +1,184 @@
 {
   "$schema": "https://mintlify.com/docs.json",
+  "name": "Biopython",
   "theme": "mint",
-  "name": "Mint Starter Kit",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#040404",
+    "light": "#fbd444",
+    "dark": "#37739d"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/6e62b59d-6de2-4042-8638-d43271b3783d.png",
+  "logo": {
+    "light": "https://media.brand.dev/c73af96b-9a66-4b87-a8a9-986d131f58c3.png",
+    "dark": "https://media.brand.dev/c73af96b-9a66-4b87-a8a9-986d131f58c3.png"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/biopython/biopython"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/biopython/biopython"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Getting Started",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "installation",
+              "quickstart"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "core/sequences",
+              "core/seq-records",
+              "core/seq-features",
+              "core/alignments"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Sequence I/O",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "seqio/overview",
+              "seqio/reading-writing",
+              "seqio/file-formats",
+              "seqio/indexing"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Sequence Alignment",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "align/overview",
+              "align/pairwise",
+              "align/multiple",
+              "align/substitution-matrices"
+            ]
+          },
+          {
+            "group": "Sequence Analysis",
+            "pages": [
+              "analysis/blast",
+              "analysis/search",
+              "analysis/motifs",
+              "analysis/restriction"
+            ]
+          },
+          {
+            "group": "Phylogenetics",
+            "pages": [
+              "phylo/overview",
+              "phylo/trees",
+              "phylo/tree-construction",
+              "phylo/visualization"
+            ]
+          },
+          {
+            "group": "Protein Structures",
+            "pages": [
+              "pdb/overview",
+              "pdb/parsing",
+              "pdb/analysis",
+              "pdb/superimposition"
+            ]
+          },
+          {
+            "group": "External Databases",
+            "pages": [
+              "databases/entrez",
+              "databases/uniprot",
+              "databases/kegg",
+              "databases/biosql"
+            ]
+          },
+          {
+            "group": "Advanced Topics",
+            "pages": [
+              "advanced/graphics",
+              "advanced/population-genetics",
+              "advanced/clustering",
+              "advanced/phenotype"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Core Modules",
             "pages": [
-              "api-reference/introduction"
+              "api/seq",
+              "api/seqrecord",
+              "api/seqfeature",
+              "api/seqio",
+              "api/alignio"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Alignment",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/align",
+              "api/pairwise2",
+              "api/substitution-matrices"
+            ]
+          },
+          {
+            "group": "Sequence Analysis",
+            "pages": [
+              "api/blast",
+              "api/searchio",
+              "api/motifs",
+              "api/restriction",
+              "api/sequtils"
+            ]
+          },
+          {
+            "group": "Phylogenetics",
+            "pages": [
+              "api/phylo",
+              "api/nexus",
+              "api/newick"
+            ]
+          },
+          {
+            "group": "Protein Structure",
+            "pages": [
+              "api/pdb",
+              "api/dssp",
+              "api/naccess"
+            ]
+          },
+          {
+            "group": "External Services",
+            "pages": [
+              "api/entrez",
+              "api/expasy",
+              "api/uniprot",
+              "api/kegg",
+              "api/togows"
+            ]
+          },
+          {
+            "group": "Data & Utilities",
+            "pages": [
+              "api/data",
+              "api/codon-tables",
+              "api/graphics",
+              "api/cluster",
+              "api/popgen"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

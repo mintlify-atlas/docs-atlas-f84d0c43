@@ -1,0 +1,505 @@
+---
+title: "Restriction Enzyme Analysis"
+description: "Analyze DNA sequences with restriction enzymes using Bio.Restriction"
+---
+
+## Overview
+
+The `Bio.Restriction` module provides tools for restriction enzyme analysis, including:
+
+- Access to a comprehensive database of restriction enzymes from REBASE
+- Finding restriction sites in DNA sequences
+- Analyzing cloning sites and multiple cloning sites
+- Filtering enzymes by cutting pattern, suppliers, and other properties
+- Generating restriction maps
+
+## Quick Start
+
+### Basic Usage
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import *
+
+# Create a DNA sequence
+seq = Seq("GAATTCGATATCGAATTC")
+
+# Analyze with a specific enzyme
+results = EcoRI.search(seq)
+print(f"EcoRI cuts at positions: {results}")
+# EcoRI cuts at positions: [1, 13]
+```
+
+### Multiple Enzymes
+
+Analyze with multiple enzymes at once:
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import EcoRI, BamHI, PstI, Analysis
+
+seq = Seq("GAATTCGGATCCCTGCAG")
+
+# Create restriction batch
+rb = RestrictionBatch([EcoRI, BamHI, PstI])
+
+# Analyze sequence
+analysis = Analysis(rb, seq)
+
+# Print all results
+analysis.print_that()
+# EcoRI    :  1.
+# BamHI    :  7.
+# PstI     :  14.
+```
+
+## Enzyme Objects
+
+### Individual Enzymes
+
+Access specific enzymes directly:
+
+```python
+from Bio.Restriction import EcoRI, BamHI, HindIII
+
+# Get enzyme properties
+print(f"Name: {EcoRI}")
+print(f"Site: {EcoRI.site}")
+print(f"Overhang: {EcoRI.ovhg}")
+print(f"Overhang length: {EcoRI.ovhgseq}")
+print(f"Catalog number: {EcoRI.charac}")
+
+# Check if enzyme is commercially available
+if EcoRI.is_comm():
+    print(f"Suppliers: {EcoRI.suppliers}")
+```
+
+### Enzyme Collections
+
+Access pre-defined enzyme collections:
+
+```python
+from Bio.Restriction import *
+
+# All enzymes in REBASE
+print(f"Total enzymes: {len(AllEnzymes)}")
+
+# Only commercially available enzymes
+print(f"Commercial enzymes: {len(CommOnly)}")
+
+# Non-commercial enzymes
+print(f"Non-commercial enzymes: {len(NonComm)}")
+```
+
+## Restriction Batches
+
+### Creating Batches
+
+Group enzymes for batch analysis:
+
+```python
+from Bio.Restriction import *
+
+# Create batch from list
+batch1 = RestrictionBatch([EcoRI, BamHI, PstI, HindIII])
+
+# Create batch from enzyme names
+batch2 = RestrictionBatch(['EcoRI', 'BamHI', 'PstI'])
+
+# Create empty batch and add enzymes
+batch3 = RestrictionBatch()
+batch3.add(EcoRI)
+batch3.add(BamHI)
+```
+
+### Batch Operations
+
+```python
+from Bio.Restriction import *
+
+# Union of batches
+batch_union = CommOnly | RestrictionBatch([EcoRI, BamHI])
+
+# Intersection of batches
+batch_inter = CommOnly & AllEnzymes
+
+# Difference of batches
+batch_diff = AllEnzymes - NonComm
+
+# Check membership
+if EcoRI in batch1:
+    print("EcoRI is in batch")
+
+# Iterate over batch
+for enzyme in batch1:
+    print(enzyme.site)
+```
+
+### Filtering Enzymes
+
+Filter enzymes by properties:
+
+```python
+from Bio.Restriction import *
+
+# Get enzymes with 6 bp recognition sites
+six_cutters = RestrictionBatch(
+    [enz for enz in CommOnly if len(enz.site) == 6]
+)
+
+print(f"6-cutters: {len(six_cutters)}")
+
+# Get enzymes from specific supplier
+neb_enzymes = RestrictionBatch(
+    [enz for enz in CommOnly if 'N' in enz.suppliers]
+)
+```
+
+## Sequence Analysis
+
+### Basic Analysis
+
+Analyze a sequence for restriction sites:
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import *
+
+# pBluescript SK(-) multiple cloning site
+mcs = Seq("GGTACCGGGCCCCCCCTCGAGGTCGACGGTATCGATAAGCTTGATATC")
+mcs += Seq("GAATTCCTGCAGCCCGGGGGATCCACTAGTTCTAGAGCGGCCGCCACCGCGGTGGAGCTC")
+
+# Analyze with commercial enzymes
+analysis = Analysis(CommOnly, mcs)
+
+# Get all cutting enzymes
+cutters = analysis.full()
+print(f"Enzymes that cut: {len(cutters)}")
+
+# Get non-cutting enzymes
+non_cutters = analysis.without_site()
+print(f"Enzymes that don't cut: {len(non_cutters)}")
+```
+
+### Cut Patterns
+
+Filter by cutting frequency:
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import *
+
+seq = Seq("GAATTCGATATCGAATTCGAATTC")
+analysis = Analysis(CommOnly, seq)
+
+# Enzymes that cut once
+once_cutters = analysis.with_site_size([1])
+print("Cut once:")
+for enzyme, sites in once_cutters.items():
+    print(f"  {enzyme}: {sites}")
+
+# Enzymes that cut 2-3 times
+multiple_cutters = analysis.with_site_size([2, 3])
+print(f"\nCut 2-3 times: {len(multiple_cutters)} enzymes")
+
+# Enzymes that don't cut
+no_cutters = analysis.without_site()
+print(f"Don't cut: {len(no_cutters)} enzymes")
+```
+
+### Overhang Types
+
+Filter by overhang pattern:
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import *
+
+seq = Seq("GAATTCGGATCCAAGCTTGCATGC")
+analysis = Analysis(CommOnly, seq)
+
+# Get blunt cutters
+blunt = analysis.blunt()
+print("Blunt cutters:")
+for enzyme, sites in blunt.items():
+    print(f"  {enzyme}: {sites}")
+
+# Get 5' overhang cutters
+five_prime = analysis.fiveprime()
+print(f"\n5' overhang: {len(five_prime)} enzymes")
+
+# Get 3' overhang cutters
+three_prime = analysis.threeprime()
+print(f"3' overhang: {len(three_prime)} enzymes")
+```
+
+## Searching Sequences
+
+### Finding Cut Sites
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import EcoRI, BamHI
+
+seq = Seq("GAATTCGGATCCAAGCTTGAATTC")
+
+# Search with single enzyme
+ecori_sites = EcoRI.search(seq)
+print(f"EcoRI sites: {ecori_sites}")
+# EcoRI sites: [1, 19]
+
+# Get cut positions (with overhang)
+ecori_cuts = EcoRI.catalyse(seq)
+print(f"EcoRI cuts: {ecori_cuts}")
+# Returns fragments after cutting
+
+# Search with batch
+batch = RestrictionBatch([EcoRI, BamHI])
+for enzyme in batch:
+    sites = enzyme.search(seq)
+    if sites:
+        print(f"{enzyme}: {sites}")
+```
+
+### Circular Sequences
+
+Analyze circular DNA:
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import *
+
+# Create circular sequence
+seq = Seq("AATTCGGATCCGATATCGAATTC")
+
+# Analyze as linear (default)
+analysis_linear = Analysis(CommOnly, seq, linear=True)
+
+# Analyze as circular
+analysis_circular = Analysis(CommOnly, seq, linear=False)
+
+# Compare results
+print("Linear:")
+analysis_linear.print_that()
+
+print("\nCircular:")
+analysis_circular.print_that()
+```
+
+## Restriction Maps
+
+### Generate Restriction Map
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import *
+
+# Plasmid sequence
+plasmid = Seq("GAATTCGGATCCAAGCTTCTGCAGGCATGC")
+
+# Analyze with common enzymes
+enzymes = RestrictionBatch([EcoRI, BamHI, HindIII, PstI, SphI])
+analysis = Analysis(enzymes, plasmid)
+
+# Get restriction map
+rmap = analysis.full()
+
+print("Restriction Map:")
+for enzyme in sorted(rmap.keys(), key=lambda x: str(x)):
+    sites = rmap[enzyme]
+    print(f"{enzyme:12} cuts at: {sites}")
+```
+
+### Multiple Cloning Site Analysis
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import *
+
+# pUC19 multiple cloning site
+mcs = Seq("GAATTCGAGCTCGGTACCCGGGGATCCTCTAGAGTCGACCTGCAGGCATGCAAGCTTGGCGTAATC")
+
+analysis = Analysis(CommOnly, mcs)
+
+# Find unique cutters in MCS
+unique_cutters = analysis.with_site_size([1])
+
+print("Unique restriction sites in MCS:")
+for enzyme, sites in sorted(unique_cutters.items()):
+    print(f"{enzyme:12} at position {sites[0]:3d} - site: {enzyme.site}")
+```
+
+## Enzyme Properties
+
+### Recognition Sites
+
+```python
+from Bio.Restriction import EcoRI, BamHI, NotI
+
+# Get recognition site
+print(f"EcoRI site: {EcoRI.site}")         # GAATTC
+print(f"BamHI site: {BamHI.site}")         # GGATCC
+print(f"NotI site: {NotI.site}")           # GCGGCCGC
+
+# Get cut positions
+print(f"EcoRI cut: {EcoRI.fst5} (5' strand)")
+print(f"EcoRI cut: {EcoRI.fst3} (3' strand)")
+
+# Check if site is palindromic
+if EcoRI.is_palindromic():
+    print("EcoRI site is palindromic")
+```
+
+### Overhang Types
+
+```python
+from Bio.Restriction import EcoRI, BamHI, SmaI, KpnI
+
+# 5' overhang
+print(f"EcoRI overhang: {EcoRI.ovhg} ({EcoRI.ovhgseq})")
+if EcoRI.is_5overhang():
+    print("EcoRI creates 5' overhang")
+
+# Blunt end
+if SmaI.is_blunt():
+    print("SmaI creates blunt ends")
+
+# 3' overhang
+if KpnI.is_3overhang():
+    print("KpnI creates 3' overhang")
+```
+
+## Supplier Information
+
+### Filter by Supplier
+
+```python
+from Bio.Restriction import *
+
+# Supplier codes:
+# N = New England Biolabs (NEB)
+# F = Thermo Fisher
+# R = Promega
+# K = Takara
+# And many others...
+
+# Get NEB enzymes
+neb_enzymes = RestrictionBatch(
+    [e for e in CommOnly if 'N' in e.suppliers]
+)
+print(f"NEB enzymes: {len(neb_enzymes)}")
+
+# Get enzymes from multiple suppliers
+multi_supplier = RestrictionBatch(
+    [e for e in CommOnly if len(e.suppliers) > 3]
+)
+print(f"Enzymes from 3+ suppliers: {len(multi_supplier)}")
+```
+
+## Complete Example
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import *
+
+# Analyze a cloning vector MCS
+print("=" * 60)
+print("Restriction Enzyme Analysis of pBluescript MCS")
+print("=" * 60)
+
+# pBluescript SK(-) multiple cloning site
+mcs = Seq("GGTACCGGGCCCCCCCTCGAGGTCGACGGTATCGATAAGCTTGATATC")
+mcs += Seq("GAATTCCTGCAGCCCGGGGGATCCACTAGTTCTAGAGCGGCCGCCACC")
+
+print(f"\nSequence length: {len(mcs)} bp")
+print(f"GC content: {100 * (mcs.count('G') + mcs.count('C')) / len(mcs):.1f}%")
+
+# Select common cloning enzymes
+cloning_enzymes = RestrictionBatch([
+    EcoRI, EcoRV, BamHI, HindIII, PstI, SalI, XbaI, 
+    SmaI, KpnI, SacI, NotI, XhoI, SpeI
+])
+
+analysis = Analysis(cloning_enzymes, mcs)
+
+# Find unique cutters (cut once)
+print("\n" + "=" * 60)
+print("Unique Restriction Sites (cut once)")
+print("=" * 60)
+
+unique = analysis.with_site_size([1])
+for enzyme in sorted(unique.keys(), key=lambda x: unique[x][0]):
+    site = unique[enzyme][0]
+    overhang = "blunt" if enzyme.is_blunt() else \
+               "5' overhang" if enzyme.is_5overhang() else "3' overhang"
+    print(f"{str(enzyme):12} pos {site:3d}  {enzyme.site:10}  {overhang}")
+
+# Find enzymes that don't cut
+no_cut = analysis.without_site()
+print(f"\nEnzymes that don't cut: {len(no_cut)}")
+print(f"List: {', '.join(str(e) for e in sorted(no_cut)[:10])}...")
+
+# Analyze by overhang type
+print("\n" + "=" * 60)
+print("Summary by Overhang Type")
+print("=" * 60)
+
+blunt = analysis.blunt()
+five_prime = analysis.fiveprime()
+three_prime = analysis.threeprime()
+
+print(f"Blunt cutters:      {len(blunt)}")
+print(f"5' overhang:        {len(five_prime)}")
+print(f"3' overhang:        {len(three_prime)}")
+print(f"Total cutters:      {len(unique)}")
+print(f"Non-cutters:        {len(no_cut)}")
+
+# Show compatible ends
+print("\n" + "=" * 60)
+print("Example: Creating Compatible Ends")
+print("=" * 60)
+
+if EcoRI in unique and BamHI in unique:
+    print("\nEcoRI and BamHI have incompatible ends:")
+    print(f"EcoRI:  5'-{EcoRI.ovhgseq}-3' ({EcoRI.ovhg} overhang)")
+    print(f"BamHI:  5'-{BamHI.ovhgseq}-3' ({BamHI.ovhg} overhang)")
+    print("\nThese fragments cannot ligate directly.")
+
+print("\nAnalysis complete!")
+```
+
+## Tips and Best Practices
+
+<Tip>
+**Performance Tip**: When analyzing large sequences or many enzymes:
+
+```python
+# Use RestrictionBatch instead of analyzing one by one
+batch = RestrictionBatch([EcoRI, BamHI, HindIII])
+analysis = Analysis(batch, sequence)  # Fast
+
+# Instead of:
+for enzyme in [EcoRI, BamHI, HindIII]:  # Slower
+    sites = enzyme.search(sequence)
+```
+</Tip>
+
+<Note>
+**Ambiguous Sequences**: Some enzymes recognize ambiguous sequences (e.g., containing N, R, Y). The module handles these automatically:
+
+```python
+from Bio.Restriction import *
+
+# Sequence with ambiguous bases
+seq = Seq("GRATYC")  # R = A or G, Y = C or T
+
+# Enzymes will match if compatible
+analysis = Analysis(AllEnzymes, seq)
+```
+</Note>
+
+## See Also
+
+- [Sequence objects](/api/seq) - Working with DNA sequences
+- [REBASE database](http://rebase.neb.com/) - Source of enzyme data
+- [NEBcutter](https://nc3.neb.com/NEBcutter/) - NEB's online restriction analysis tool

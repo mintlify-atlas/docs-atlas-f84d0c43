@@ -1,0 +1,321 @@
+---
+title: Installation Guide
+description: Install Biopython using pip, conda, or from source with detailed requirements and troubleshooting
+---
+
+## Quick Install
+
+For most users, installing Biopython is as simple as:
+
+```bash
+pip install biopython
+```
+
+Since Biopython 1.70, pre-compiled binary wheel packages are provided on PyPI for Linux, macOS, and Windows. This means installation is fast and doesn't require a compiler.
+
+## Python Requirements
+
+Biopython requires Python 3.10 or later. The following Python implementations are supported and tested:
+
+- **Python 3.10, 3.11, 3.12, 3.13, and 3.14** from [python.org](https://www.python.org)
+- **PyPy3.10 v7.3.17 or later** from [pypy.org](https://www.pypy.org)
+
+<Note>
+  We currently recommend using Python 3.13 for the best experience.
+</Note>
+
+## Installation Methods
+
+<Tabs>
+  <Tab title="pip (Recommended)">
+    ### Install with pip
+
+    Python's built-in package manager makes installation straightforward:
+
+    ```bash
+    pip install biopython
+    ```
+
+    ### Upgrade Biopython
+
+    To upgrade to the latest version:
+
+    ```bash
+    pip install --upgrade biopython
+    ```
+
+    ### Uninstall Biopython
+
+    To remove Biopython:
+
+    ```bash
+    pip uninstall biopython
+    ```
+
+    <Tip>
+      The pip installation automatically installs NumPy if it's not already present.
+    </Tip>
+  </Tab>
+
+  <Tab title="conda">
+    ### Install with Conda
+
+    If you use Anaconda or Miniconda, install from the conda-forge channel:
+
+    ```bash
+    conda install -c conda-forge biopython
+    ```
+
+    Or add conda-forge to your channels permanently:
+
+    ```bash
+    conda config --add channels conda-forge
+    conda install biopython
+    ```
+  </Tab>
+
+  <Tab title="From Source">
+    ### Install from Source
+
+    For developers or if you need the latest development version:
+
+    #### 1. Clone the Repository
+
+    ```bash
+    git clone https://github.com/biopython/biopython.git
+    cd biopython
+    ```
+
+    #### 2. Install Development Dependencies
+
+    ```bash
+    pip install -e . --group dev
+    ```
+
+    #### 3. Run Tests
+
+    ```bash
+    cd Tests
+    python run_tests.py
+    ```
+
+    For offline testing (no internet connection required):
+
+    ```bash
+    python run_tests.py --offline
+    ```
+
+    <Warning>
+      Compiling from source requires a C compiler and Python development headers. See the requirements section below.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Dependencies
+
+### Required Dependencies
+
+Biopython requires NumPy, which is automatically installed via pip:
+
+- **NumPy** - [numpy.org](https://www.numpy.org)
+
+### Optional Dependencies
+
+Depending on which parts of Biopython you use, you may want to install additional packages:
+
+<AccordionGroup>
+  <Accordion title="ReportLab - For Bio.Graphics">
+    Used for generating graphics and visualizations.
+
+    ```bash
+    pip install reportlab
+    ```
+
+    Website: [reportlab.com/opensource](https://www.reportlab.com/opensource/)
+  </Accordion>
+
+  <Accordion title="matplotlib - For Bio.Phylo visualizations">
+    Used to plot phylogenetic trees.
+
+    ```bash
+    pip install matplotlib
+    ```
+
+    Website: [matplotlib.org](https://matplotlib.org/)
+  </Accordion>
+
+  <Accordion title="networkx, pygraphviz, pydot - For Bio.Phylo">
+    Used for certain network analysis functions in Bio.Phylo.
+
+    ```bash
+    pip install networkx pygraphviz pydot
+    ```
+
+    - networkx: [networkx.github.io](https://networkx.github.io/)
+    - pygraphviz: [pygraphviz.github.io](https://pygraphviz.github.io/)
+  </Accordion>
+
+  <Accordion title="rdflib - For CDAO parser in Bio.Phylo">
+    ```bash
+    pip install rdflib
+    ```
+
+    Website: [github.com/RDFLib/rdflib](https://github.com/RDFLib/rdflib)
+  </Accordion>
+
+  <Accordion title="Database Drivers - For BioSQL">
+    **PostgreSQL:**
+    ```bash
+    pip install psycopg2
+    # or
+    pip install PyGreSQL
+    ```
+
+    **MySQL:**
+    ```bash
+    pip install mysql-connector-python
+    # or
+    pip install mysqlclient
+    ```
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  You can install optional dependencies as needed. Most Biopython functionality works with just NumPy.
+</Note>
+
+## Compiling from Source
+
+If you need to compile Biopython yourself (not using the pre-built wheels), you'll need:
+
+### Requirements for Compilation
+
+<Steps>
+  <Step title="Python Development Headers">
+    On Linux, install the development package:
+
+    ```bash
+    # Debian/Ubuntu
+    sudo apt-get install python3-dev
+
+    # RedHat/CentOS/Fedora
+    sudo yum install python3-devel
+    ```
+  </Step>
+
+  <Step title="C Compiler">
+    **Linux:** GCC (usually pre-installed)
+    ```bash
+    sudo apt-get install build-essential
+    ```
+
+    **macOS:** Apple's command line tools
+    ```bash
+    xcode-select --install
+    ```
+    This will offer to install XCode - you can, but it's not required and takes significant disk space.
+
+    **Windows:** Visual Studio Build Tools
+    - Install 'Visual Studio Build Tools'
+    - Select the 'Desktop development with C++' workload
+  </Step>
+
+  <Step title="Compile and Install">
+    ```bash
+    pip install -e . --group dev
+    ```
+  </Step>
+</Steps>
+
+## Verify Installation
+
+Check that Biopython is installed correctly:
+
+```python
+import Bio
+print(Bio.__version__)
+```
+
+This should print the Biopython version number, for example: `1.84`
+
+<CodeGroup>
+```python Basic Import Test
+import Bio
+print(f"Biopython version: {Bio.__version__}")
+```
+
+```python Test Core Functionality
+from Bio.Seq import Seq
+from Bio import SeqIO
+
+# Create a sequence
+my_seq = Seq("ATGCATGC")
+print(f"Sequence: {my_seq}")
+print(f"Complement: {my_seq.complement()}")
+print(f"Reverse complement: {my_seq.reverse_complement()}")
+```
+</CodeGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="ImportError: No module named 'Bio'">
+    Biopython is not installed or not in your Python path. Try:
+
+    ```bash
+    pip install biopython --user
+    ```
+
+    Or ensure you're using the correct Python environment if using virtual environments.
+  </Accordion>
+
+  <Accordion title="Compilation errors on installation">
+    If you see compilation errors:
+
+    1. Make sure you have Python development headers installed
+    2. Install a C compiler (see requirements above)
+    3. Try using the pre-built wheels instead:
+    ```bash
+    pip install --only-binary :all: biopython
+    ```
+  </Accordion>
+
+  <Accordion title="Test failures">
+    Some tests may fail due to:
+
+    - **Network issues**: Use `--offline` flag
+    - **Missing optional dependencies**: Install the relevant package or ignore tests for modules you won't use
+    - **Service outages**: NCBI and other services occasionally have downtime
+
+    ```bash
+    cd Tests
+    python run_tests.py --offline
+    ```
+  </Accordion>
+
+  <Accordion title="Version conflicts with NumPy">
+    If you have NumPy version conflicts:
+
+    ```bash
+    pip install --upgrade numpy biopython
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Third-Party Tools
+
+Biopython can interface with various external command-line tools. While not required, you may want to install:
+
+- **NCBI BLAST+** - Local BLAST searches
+- **EMBOSS** - Sequence analysis tools
+- **ClustalW/ClustalOmega** - Multiple sequence alignment
+- **MUSCLE** - Multiple sequence alignment
+- **MAFFT** - Multiple sequence alignment
+
+<Tip>
+  These tools are optional and only needed if you plan to use Biopython's wrapper functions for them.
+</Tip>
+
+## Next Steps
+
+Now that you have Biopython installed, check out the [Quickstart Guide](/quickstart) to start working with sequences and biological data!

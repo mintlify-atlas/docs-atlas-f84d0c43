@@ -1,0 +1,464 @@
+---
+title: Multiple Sequence Alignment
+description: Reading, writing, and manipulating multiple sequence alignments with Bio.AlignIO
+---
+
+The `Bio.AlignIO` module provides functionality for reading and writing multiple sequence alignments in various file formats, similar to how `Bio.SeqIO` handles sequences.
+
+## Reading Alignments
+
+### Single Alignment
+
+Use `AlignIO.read()` for files containing exactly one alignment:
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("example.aln", "clustal")
+print(f"Alignment length: {alignment.get_alignment_length()}")
+print(f"Number of sequences: {len(alignment)}")
+```
+
+### Multiple Alignments
+
+Use `AlignIO.parse()` for files with multiple alignments:
+
+```python
+from Bio import AlignIO
+
+for alignment in AlignIO.parse("multiple.phy", "phylip"):
+    print(f"Alignment with {len(alignment)} sequences")
+    print(f"Length: {alignment.get_alignment_length()}")
+    print()
+```
+
+## Supported File Formats
+
+`Bio.AlignIO` supports many alignment formats:
+
+- **clustal**: ClustalW/ClustalX output
+- **fasta**: FASTA format with aligned sequences
+- **phylip**: PHYLIP format (standard)
+- **phylip-sequential**: Sequential PHYLIP
+- **phylip-relaxed**: PHYLIP with longer names
+- **stockholm**: Stockholm/PFAM format
+- **nexus**: NEXUS format
+- **emboss**: EMBOSS alignment tools output
+- **msf**: GCG MSF format
+- **maf**: Multiple Alignment Format
+- **mauve**: Mauve alignment output
+
+## MultipleSeqAlignment Object
+
+Alignments are represented as `MultipleSeqAlignment` objects:
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("PF05371_seed.sth", "stockholm")
+
+# Print summary
+print(alignment)
+
+# Iterate over sequences
+for record in alignment:
+    print(f"{record.id}: {record.seq}")
+
+# Access individual sequences
+first_seq = alignment[0]
+print(f"First sequence: {first_seq.id}")
+```
+
+Output:
+```
+Alignment with 7 rows and 52 columns
+AEPNAATNYATEAMDSLKTQAIDLISQTWPVVTTVVVAGLVIRL...SKA COATB_BPIKE/30-81
+AEPNAATNYATEAMDSLKTQAIDLISQTWPVVTTVVVAGLVIKL...SRA Q9T0Q8_BPIKE/1-52
+...
+```
+
+## Creating Alignments
+
+Build alignments programmatically:
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+# Create SeqRecord objects
+seq1 = SeqRecord(Seq("ACTGCTAGCTAG"), id="Alpha")
+seq2 = SeqRecord(Seq("ACT-CTAGCTAG"), id="Beta") 
+seq3 = SeqRecord(Seq("ACTGCTAGDTAG"), id="Gamma")
+
+# Create alignment
+alignment = MultipleSeqAlignment([seq1, seq2, seq3])
+print(alignment)
+```
+
+## Writing Alignments
+
+### Write to File
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("input.aln", "clustal")
+
+# Write to FASTA
+AlignIO.write(alignment, "output.fasta", "fasta")
+
+# Write to PHYLIP
+AlignIO.write(alignment, "output.phy", "phylip")
+```
+
+### Write Multiple Alignments
+
+```python
+from Bio import AlignIO
+
+alignments = [align1, align2, align3]
+count = AlignIO.write(alignments, "output.phy", "phylip")
+print(f"Wrote {count} alignments")
+```
+
+### Convert Formats
+
+Convert between alignment formats:
+
+```python
+from Bio import AlignIO
+
+# Simple conversion
+count = AlignIO.convert(
+    "input.sth", "stockholm",
+    "output.aln", "clustal"
+)
+print(f"Converted {count} alignments")
+```
+
+## Manipulating Alignments
+
+### Slicing Rows
+
+Select specific sequences:
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("example.aln", "clustal")
+
+# Get first 3 sequences
+sub_align = alignment[:3]
+
+# Get specific sequences
+sub_align = alignment[2:5]
+
+# Reverse order
+reversed_align = alignment[::-1]
+```
+
+### Slicing Columns
+
+Select specific alignment positions:
+
+```python
+# Get single column
+column = alignment[:, 5]
+print(column)  # String of letters at position 5
+
+# Get column range
+region = alignment[:, 10:20]
+
+# Get first and last 10 columns
+trimmed = alignment[:, :10] + alignment[:, -10:]
+```
+
+### Slicing Both Dimensions
+
+Select rows and columns together:
+
+```python
+# Get specific region
+region = alignment[1:4, 10:30]
+
+# Get single character
+char = alignment[2, 6]
+```
+
+### Adding Alignments
+
+Combine alignments by concatenating columns:
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+# First alignment
+align1 = MultipleSeqAlignment([
+    SeqRecord(Seq("AAAAC"), id="Alpha"),
+    SeqRecord(Seq("AAA-C"), id="Beta"),
+    SeqRecord(Seq("AAAAG"), id="Gamma"),
+])
+
+# Second alignment (same sequence IDs)
+align2 = MultipleSeqAlignment([
+    SeqRecord(Seq("GT"), id="Alpha"),
+    SeqRecord(Seq("GT"), id="Beta"),
+    SeqRecord(Seq("GT"), id="Gamma"),
+])
+
+# Concatenate
+combined = align1 + align2
+print(combined)
+```
+
+Output:
+```
+Alignment with 3 rows and 7 columns
+AAAACGT Alpha
+AAA-CGT Beta
+AAAAGGT Gamma
+```
+
+### Sorting Alignments
+
+Sort sequences by ID or other criteria:
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("example.aln", "clustal")
+
+# Sort by sequence ID
+alignment.sort()
+
+# Sort by GC content
+from Bio.SeqUtils import gc_fraction
+alignment.sort(key=lambda record: gc_fraction(record.seq))
+
+# Reverse sort
+alignment.sort(reverse=True)
+```
+
+### Extending Alignments
+
+Add more sequences to an alignment:
+
+```python
+from Bio import AlignIO
+from Bio.SeqRecord import SeqRecord
+from Bio.Seq import Seq
+
+alignment = AlignIO.read("example.aln", "clustal")
+
+# Add single sequence
+new_seq = SeqRecord(Seq("N" * alignment.get_alignment_length()), 
+                    id="new_sequence")
+alignment.append(new_seq)
+
+# Add multiple sequences
+more_seqs = [seq1, seq2, seq3]
+alignment.extend(more_seqs)
+```
+
+## Alignment Annotations
+
+### Per-Alignment Annotations
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("PF05371_seed.sth", "stockholm")
+
+# Access annotations dictionary
+print(alignment.annotations)
+
+# Add custom annotations
+alignment.annotations["source"] = "PFAM"
+alignment.annotations["date"] = "2024-03-05"
+```
+
+### Per-Column Annotations
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+alignment = MultipleSeqAlignment(
+    [
+        SeqRecord(Seq("AAAACGT"), id="Alpha"),
+        SeqRecord(Seq("AAA-CGT"), id="Beta"),
+        SeqRecord(Seq("AAAAGGT"), id="Gamma"),
+    ],
+    column_annotations={"conservation": "***X***"}
+)
+
+# Access column annotations
+print(alignment.column_annotations)
+```
+
+## Substitution Counting
+
+Count substitutions in an alignment:
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+alignment = MultipleSeqAlignment([
+    SeqRecord(Seq("ACTCCTA"), id="seq1"),
+    SeqRecord(Seq("AAT-CTA"), id="seq2"),
+    SeqRecord(Seq("CCTACT-"), id="seq3"),
+    SeqRecord(Seq("TCTCCTC"), id="seq4"),
+])
+
+substitutions = alignment.substitutions
+print(substitutions)
+```
+
+Output:
+```
+    A    C    T
+A 2.0  4.5  1.0
+C 4.5 10.0  0.5
+T 1.0  0.5 12.0
+```
+
+Counts are split equally above and below the diagonal.
+
+## Converting to Array
+
+Convert alignment to NumPy array:
+
+```python
+import numpy as np
+from Bio import AlignIO
+
+alignment = AlignIO.read("example.aln", "clustal")
+array = np.array(alignment)
+
+print(f"Array shape: {array.shape}")
+print(array[:, :10])  # First 10 columns
+```
+
+## Format-Specific Features
+
+### Stockholm Format
+
+Stockholm files can contain rich annotations:
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("PF05371_seed.sth", "stockholm")
+
+# Check for database cross-references
+for record in alignment:
+    if record.dbxrefs:
+        print(f"{record.id}: {record.dbxrefs}")
+```
+
+### PHYLIP Format
+
+PHYLIP has strict name length limits:
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("example.aln", "clustal")
+
+# Names will be truncated to 10 characters
+AlignIO.write(alignment, "output.phy", "phylip")
+
+# Use relaxed format for longer names
+AlignIO.write(alignment, "output.phy", "phylip-relaxed")
+```
+
+### Handling Long Names
+
+Map long names to short identifiers:
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("input.aln", "clustal")
+
+# Create name mapping
+name_mapping = {}
+for i, record in enumerate(alignment):
+    name_mapping[f"seq{i}"] = record.id
+    record.id = f"seq{i}"
+
+# Write with short names
+AlignIO.write(alignment, "output.phy", "phylip")
+
+# Mapping: {0: 'COATB_BPIKE/30-81', 1: 'Q9T0Q8_BPIKE/1-52', ...}
+print(name_mapping)
+```
+
+## Working with Alignment Tools
+
+Run external alignment programs:
+
+```python
+import subprocess
+from Bio import AlignIO
+
+# Run ClustalW
+cmd = "clustalw2 -infile=sequences.fasta"
+result = subprocess.run(cmd, shell=True, 
+                       stdout=subprocess.PIPE, text=True)
+
+# Read output
+alignment = AlignIO.read("sequences.aln", "clustal")
+print(alignment)
+```
+
+## Converting to New-Style Alignment
+
+Convert `MultipleSeqAlignment` to new-style `Alignment`:
+
+```python
+from Bio import AlignIO
+
+# Read as MultipleSeqAlignment
+msa = AlignIO.read("example.aln", "clustal")
+print(type(msa))  # <class 'Bio.Align.MultipleSeqAlignment'>
+
+# Convert to new-style Alignment
+alignment = msa.alignment
+print(type(alignment))  # <class 'Bio.Align.Alignment'>
+print(alignment)
+```
+
+## Example: Complete Workflow
+
+Read, manipulate, and write an alignment:
+
+```python
+from Bio import AlignIO
+
+# Read alignment
+alignment = AlignIO.read("input.sth", "stockholm")
+
+# Remove gaps-only columns
+gap_free = alignment[:, :]
+# (Actual gap removal would require filtering)
+
+# Sort sequences
+alignment.sort()
+
+# Trim to specific region
+trimmed = alignment[:, 10:100]
+
+# Write output
+AlignIO.write(trimmed, "output.fasta", "fasta")
+AlignIO.write(trimmed, "output.phy", "phylip-relaxed")
+
+print(f"Processed alignment: {len(trimmed)} sequences, "
+      f"{trimmed.get_alignment_length()} positions")
+```

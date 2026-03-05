@@ -1,97 +1,220 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Biopython Documentation"
+description: "Python tools for computational molecular biology and bioinformatics"
+mode: "custom"
 ---
 
-## Setting up
+<div className="relative overflow-hidden bg-gradient-to-br from-[#37739d] via-[#2a5a7a] to-[#1d4157] dark:from-[#2a5a7a] dark:via-[#1d4157] dark:to-[#0f1117] py-20">
+  <div className="max-w-6xl mx-auto px-6">
+    <div className="grid lg:grid-cols-12 gap-8 items-center">
+      <div className="lg:col-span-7">
+        <h1 className="text-5xl md:text-6xl font-bold text-white mb-6">
+          Biopython Documentation
+        </h1>
+        <p className="text-xl text-gray-100 dark:text-gray-200 max-w-2xl mb-8">
+          Freely available Python tools for computational molecular biology and bioinformatics. Work with biological sequences, structures, and data from major databases.
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <a 
+            href="/quickstart" 
+            className="inline-flex items-center px-6 py-3 bg-[#fbd444] text-gray-900 font-semibold rounded-lg hover:bg-[#f9ca1f] transition-colors"
+          >
+            Get Started
+            <svg className="ml-2 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </a>
+          <a 
+            href="/api/seq" 
+            className="inline-flex items-center px-6 py-3 border-2 border-white/30 bg-white/10 text-white font-semibold rounded-lg hover:bg-white/20 hover:border-white/50 transition-colors"
+          >
+            API Reference
+          </a>
+        </div>
+      </div>
+      <div className="lg:col-span-5 hidden lg:block">
+        <div className="bg-[#0f1117] dark:bg-[#1a1d27] rounded-2xl p-6 border border-white/10">
+          <div className="text-sm font-mono">
+            <div className="text-[#fbd444]">from</div>
+            <div className="text-gray-300">Bio.Seq <span className="text-[#fbd444]">import</span> Seq</div>
+            <div className="mt-2 text-gray-300">seq = Seq(<span className="text-green-400">"ATGCGATCG"</span>)</div>
+            <div className="mt-2 text-gray-400"># Get complement</div>
+            <div className="text-gray-300">complement = seq.complement()</div>
+            <div className="mt-2 text-gray-400"># Translate to protein</div>
+            <div className="text-gray-300">protein = seq.translate()</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-Get your documentation site up and running in minutes.
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">Quick Start</h2>
+  <p className="text-base text-gray-600 dark:text-gray-400 mb-8">Get up and running with Biopython in minutes</p>
+  
+  <Steps>
+    <Step title="Install Biopython">
+      Install Biopython using pip. The package includes NumPy as a dependency, which will be installed automatically.
+      
+      ```bash
+      pip install biopython
+      ```
+      
+      <Accordion title="Alternative installation methods">
+        You can also install Biopython using conda:
+        
+        ```bash
+        conda install -c conda-forge biopython
+        ```
+      </Accordion>
+    </Step>
+    
+    <Step title="Import and create a sequence">
+      Import the Seq class and create your first biological sequence object.
+      
+      ```python
+      from Bio.Seq import Seq
+      
+      # Create a DNA sequence
+      my_seq = Seq("ATGCGATCGTAGCTAGC")
+      
+      # Get basic properties
+      print(f"Length: {len(my_seq)}")
+      print(f"Complement: {my_seq.complement()}")
+      print(f"Reverse complement: {my_seq.reverse_complement()}")
+      ```
+    </Step>
+    
+    <Step title="Read sequence files">
+      Use SeqIO to read sequences from common file formats like FASTA and GenBank.
+      
+      ```python
+      from Bio import SeqIO
+      
+      # Parse a FASTA file
+      for record in SeqIO.parse("example.fasta", "fasta"):
+          print(f"ID: {record.id}")
+          print(f"Sequence: {record.seq}")
+          print(f"Length: {len(record)}")
+      ```
+      
+      <Note>
+        Biopython supports over 20 file formats including FASTA, GenBank, SwissProt, FASTQ, and many more.
+      </Note>
+    </Step>
+    
+    <Step title="Explore more features">
+      Biopython offers extensive functionality for bioinformatics tasks. Check out the guides to learn more about sequence alignment, BLAST searches, phylogenetic analysis, and protein structure manipulation.
+    </Step>
+  </Steps>
+</div>
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">Explore by Topic</h2>
+  <p className="text-base text-gray-600 dark:text-gray-400 mb-8">Navigate to the documentation area that matches your needs</p>
+  
+  <CardGroup cols={2}>
+    <Card title="Sequence I/O" icon="file-code" href="/seqio/overview">
+      Read and write biological sequence files in FASTA, GenBank, FASTQ, and 20+ other formats.
+    </Card>
+    <Card title="Sequence Alignment" icon="align-justify" href="/align/overview">
+      Perform pairwise and multiple sequence alignments with customizable scoring schemes.
+    </Card>
+    <Card title="BLAST Search" icon="magnifying-glass" href="/analysis/blast">
+      Run BLAST searches against NCBI databases and parse results programmatically.
+    </Card>
+    <Card title="Phylogenetics" icon="diagram-project" href="/phylo/overview">
+      Build, manipulate, and visualize phylogenetic trees from sequence data.
+    </Card>
+    <Card title="Protein Structures" icon="cube" href="/pdb/overview">
+      Parse PDB and mmCIF files, analyze protein structures, and perform superimposition.
+    </Card>
+    <Card title="Database Access" icon="database" href="/databases/entrez">
+      Query and retrieve data from NCBI Entrez, UniProt, KEGG, and other biological databases.
+    </Card>
+  </CardGroup>
+</div>
 
-## Make it yours
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">Key Features</h2>
+  <p className="text-base text-gray-600 dark:text-gray-400 mb-8">Comprehensive tools for computational biology</p>
+  
+  <div className="grid md:grid-cols-2 gap-6">
+    <div className="p-6 rounded-xl border border-gray-200 dark:border-[#27272a] bg-white dark:bg-[#1a1d27]">
+      <div className="flex items-center mb-3">
+        <div className="w-10 h-10 rounded-lg bg-[#37739d]/10 dark:bg-[#37739d]/20 flex items-center justify-center mr-3">
+          <svg className="w-6 h-6 text-[#37739d]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">File Format Support</h3>
+      </div>
+      <p className="text-sm text-gray-600 dark:text-gray-400">
+        Read and write sequences in FASTA, GenBank, FASTQ, SwissProt, PDB, mmCIF, and many more formats with a unified interface.
+      </p>
+    </div>
+    
+    <div className="p-6 rounded-xl border border-gray-200 dark:border-[#27272a] bg-white dark:bg-[#1a1d27]">
+      <div className="flex items-center mb-3">
+        <div className="w-10 h-10 rounded-lg bg-[#37739d]/10 dark:bg-[#37739d]/20 flex items-center justify-center mr-3">
+          <svg className="w-6 h-6 text-[#37739d]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+          </svg>
+        </div>
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Sequence Manipulation</h3>
+      </div>
+      <p className="text-sm text-gray-600 dark:text-gray-400">
+        Transcribe, translate, calculate GC content, find motifs, and perform many other operations on DNA, RNA, and protein sequences.
+      </p>
+    </div>
+    
+    <div className="p-6 rounded-xl border border-gray-200 dark:border-[#27272a] bg-white dark:bg-[#1a1d27]">
+      <div className="flex items-center mb-3">
+        <div className="w-10 h-10 rounded-lg bg-[#37739d]/10 dark:bg-[#37739d]/20 flex items-center justify-center mr-3">
+          <svg className="w-6 h-6 text-[#37739d]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+        </div>
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Online Services Integration</h3>
+      </div>
+      <p className="text-sm text-gray-600 dark:text-gray-400">
+        Access NCBI Entrez, run BLAST searches, fetch data from UniProt and KEGG, all through convenient Python APIs.
+      </p>
+    </div>
+    
+    <div className="p-6 rounded-xl border border-gray-200 dark:border-[#27272a] bg-white dark:bg-[#1a1d27]">
+      <div className="flex items-center mb-3">
+        <div className="w-10 h-10 rounded-lg bg-[#37739d]/10 dark:bg-[#37739d]/20 flex items-center justify-center mr-3">
+          <svg className="w-6 h-6 text-[#37739d]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+          </svg>
+        </div>
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Specialized Analysis</h3>
+      </div>
+      <p className="text-sm text-gray-600 dark:text-gray-400">
+        Tools for restriction enzyme analysis, motif searching, population genetics, clustering, and phenotype microarray analysis.
+      </p>
+    </div>
+  </div>
+</div>
 
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
-  </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
-  </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
-  </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
-  </Card>
-</Columns>
-
-## Create beautiful pages
-
-Everything you need to create world-class documentation.
-
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
-
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <div className="rounded-2xl bg-gradient-to-br from-[#37739d] to-[#2a5a7a] dark:from-[#2a5a7a] dark:to-[#1d4157] p-8 md:p-12">
+    <div className="max-w-3xl">
+      <h2 className="text-3xl font-bold text-white mb-4">Ready to get started?</h2>
+      <p className="text-lg text-gray-100 dark:text-gray-200 mb-6">
+        Install Biopython and start analyzing biological data in minutes. Check out our quickstart guide for a hands-on introduction.
+      </p>
+      <a 
+        href="/quickstart" 
+        className="inline-flex items-center px-6 py-3 bg-[#fbd444] text-gray-900 font-semibold rounded-lg hover:bg-[#f9ca1f] transition-colors"
+      >
+        View Quickstart Guide
+        <svg className="ml-2 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+        </svg>
+      </a>
+    </div>
+  </div>
+</div>

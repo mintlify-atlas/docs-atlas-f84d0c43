@@ -1,0 +1,363 @@
+---
+title: Structural Analysis
+description: Tools for analyzing protein structures including distances, angles, contacts, and secondary structure
+---
+
+Bio.PDB provides comprehensive tools for analyzing protein structures, from simple distance measurements to complex secondary structure calculations.
+
+## Distance Measurements
+
+The minus operator for Atom objects returns the distance between two atoms:
+
+```python
+# Get some atoms
+ca1 = residue1["CA"]
+ca2 = residue2["CA"]
+
+# Calculate distance
+distance = ca1 - ca2  # Returns distance in Angstroms
+```
+
+## Angle Measurements
+
+Use the Vector module to calculate angles between atoms:
+
+```python
+from Bio.PDB import calc_angle
+
+# Get atomic coordinates as vectors
+vector1 = atom1.get_vector()
+vector2 = atom2.get_vector()
+vector3 = atom3.get_vector()
+
+# Calculate angle (in radians)
+angle = calc_angle(vector1, vector2, vector3)
+```
+
+## Torsion Angles
+
+Calculate dihedral (torsion) angles using four atoms:
+
+```python
+from Bio.PDB import calc_dihedral
+
+vector1 = atom1.get_vector()
+vector2 = atom2.get_vector()
+vector3 = atom3.get_vector()
+vector4 = atom4.get_vector()
+
+# Calculate dihedral angle (in radians)
+angle = calc_dihedral(vector1, vector2, vector3, vector4)
+```
+
+## Vector Operations
+
+The Vector class provides extensive 3D vector operations:
+
+```python
+# Get atom coordinates as vectors
+n = residue["N"].get_vector()
+ca = residue["CA"].get_vector()
+c = residue["C"].get_vector()
+
+# Vector arithmetic
+n_centered = n - ca  # Translation
+
+# Vector operations
+dot_product = n * ca         # Dot product
+cross_product = n ** ca      # Cross product  
+norm = n.norm()             # Vector length
+angle = n.angle(ca)         # Angle between vectors
+
+# Rotation
+from Bio.PDB import rotaxis
+from math import pi
+
+# Rotate n by -120 degrees around the ca-c axis
+rot = rotaxis(-pi * 120.0 / 180.0, c)
+cb_at_origin = n.left_multiply(rot)
+cb = cb_at_origin + ca
+```
+
+### Example: Finding Virtual Cβ Position
+
+For a glycine residue, calculate where Cβ would be:
+
+```python
+from Bio.PDB import rotaxis
+from math import pi
+
+# Get atom coordinates as vectors
+n = residue["N"].get_vector()
+c = residue["C"].get_vector()
+ca = residue["CA"].get_vector()
+
+# Center at origin
+n = n - ca
+c = c - ca
+
+# Rotate N by -120 degrees along CA-C bond
+rot = rotaxis(-pi * 120.0 / 180.0, c)
+cb_at_origin = n.left_multiply(rot)
+
+# Put on top of CA atom
+cb = cb_at_origin + ca
+```
+
+## Neighbor Search
+
+The NeighborSearch class uses a KD-tree for fast spatial queries:
+
+```python
+from Bio.PDB import NeighborSearch
+
+# Create search object from atom list
+atom_list = list(structure.get_atoms())
+ns = NeighborSearch(atom_list)
+
+# Find all atoms within radius of a point
+center = np.array([10.0, 10.0, 10.0])
+neighbors = ns.search(center, radius=5.0, level="A")
+
+# Find all atom pairs within radius
+close_pairs = ns.search_all(radius=3.0, level="A")
+
+# Search at different levels
+# level="A" - atoms
+# level="R" - residues  
+# level="C" - chains
+# level="M" - models
+# level="S" - structures
+```
+
+### Example: Finding Contacts
+
+```python
+# Find residues with atoms within 5 Angstroms
+ns = NeighborSearch(atom_list)
+contacts = ns.search_all(5.0, level="R")
+
+for residue1, residue2 in contacts:
+    print(f"Contact: {residue1.get_resname()} {residue1.get_id()[1]} - "
+          f"{residue2.get_resname()} {residue2.get_id()[1]}")
+```
+
+## DSSP - Secondary Structure and Accessibility
+
+DSSP is an external program that calculates secondary structure and solvent accessibility. You need DSSP installed to use this feature.
+
+### Basic Usage
+
+```python
+from Bio.PDB import PDBParser, DSSP
+
+# Parse structure
+p = PDBParser()
+structure = p.get_structure("1MOT", "1mot.pdb")
+model = structure[0]
+
+# Run DSSP
+dssp = DSSP(model, "1mot.pdb")
+
+# Note: Recent DSSP versions use 'mkdssp' executable
+dssp = DSSP(model, "1mot.pdb", dssp="mkdssp")
+```
+
+### Accessing DSSP Data
+
+DSSP data is accessed using a tuple of (chain id, residue id):
+
+```python
+# Get a key
+a_key = list(dssp.keys())[2]
+
+# Get DSSP data for that residue
+dssp_data = dssp[a_key]
+
+# DSSP data tuple contains:
+# 0: DSSP index
+# 1: Amino acid
+# 2: Secondary structure
+# 3: Relative ASA
+# 4: Phi angle
+# 5: Psi angle
+# 6-13: Hydrogen bond information
+```
+
+### Secondary Structure Codes
+
+DSSP uses these secondary structure codes:
+
+- `H` - Alpha helix
+- `B` - Isolated beta-bridge residue
+- `E` - Extended strand (beta sheet)
+- `G` - 3-10 helix
+- `I` - Pi helix
+- `T` - Hydrogen bonded turn
+- `S` - Bend
+- `-` - None
+
+### Example: Analyze Secondary Structure
+
+```python
+from Bio.PDB import PDBParser, DSSP
+
+p = PDBParser()
+structure = p.get_structure("example", "example.pdb")
+model = structure[0]
+dssp = DSSP(model, "example.pdb", dssp="mkdssp")
+
+# Count secondary structure elements
+ss_count = {"H": 0, "E": 0, "C": 0}
+for key in dssp:
+    ss = dssp[key][2]
+    if ss in ("H", "G", "I"):
+        ss_count["H"] += 1  # Helices
+    elif ss in ("E", "B"):
+        ss_count["E"] += 1  # Sheets
+    else:
+        ss_count["C"] += 1  # Coil
+
+print(f"Helix: {ss_count['H']}, Sheet: {ss_count['E']}, Coil: {ss_count['C']}")
+```
+
+### Solvent Accessibility
+
+DSSP calculates both absolute and relative accessible surface area (ASA):
+
+```python
+# Get relative ASA for each residue
+for key in dssp:
+    residue_data = dssp[key]
+    residue_name = residue_data[1]
+    rel_asa = residue_data[3]  # Relative ASA (0-1)
+    
+    if rel_asa > 0.25:
+        print(f"{residue_name} is exposed (ASA: {rel_asa:.2f})")
+```
+
+DSSP supports different ASA reference scales:
+- Sander (default)
+- Miller
+- Ahmad
+- Wilke
+
+## Half-Sphere Exposure
+
+Bio.PDB provides alternative exposure measures that don't require external programs:
+
+```python
+from Bio.PDB import HSExposureCA, HSExposureCB, ExposureCN
+
+# CA-based half-sphere exposure
+hse = HSExposureCA(model)
+
+# CB-based half-sphere exposure
+hse = HSExposureCB(model)
+
+# Contact number exposure
+exposure = ExposureCN(model)
+```
+
+## Residue Depth
+
+ResidueDepth calculates the distance of residue atoms from the solvent accessible surface:
+
+```python
+from Bio.PDB import ResidueDepth, get_surface
+
+# Calculate surface
+surface = get_surface(model)
+
+# Calculate residue depth
+rd = ResidueDepth(model, surface)
+
+# Access depth for specific residue
+for key in rd:
+    residue_depth = rd[key]
+    print(f"Residue depth: {residue_depth}")
+```
+
+## Filtering High B-factors
+
+Find atoms with high temperature factors:
+
+```python
+for model in structure:
+    for chain in model:
+        for residue in chain:
+            if residue.has_id("CA"):
+                ca = residue["CA"]
+                if ca.get_bfactor() > 50.0:
+                    print(f"High B-factor: {residue.get_resname()} "
+                          f"{residue.get_id()[1]} B={ca.get_bfactor():.1f}")
+```
+
+## Disordered Atoms
+
+Find residues with disordered atoms:
+
+```python
+for model in structure:
+    for chain in model:
+        for residue in chain:
+            if residue.is_disordered():
+                resseq = residue.get_id()[1]
+                resname = residue.get_resname()
+                model_id = model.get_id()
+                chain_id = chain.get_id()
+                print(f"Disorder: {model_id} {chain_id} {resname} {resseq}")
+```
+
+### Selecting Alternate Locations
+
+Disordered atoms have alternate location (altloc) identifiers:
+
+```python
+# Select specific altloc for disordered atom
+if atom.is_disordered():
+    atom.disordered_select("A")  # Select altloc A
+    print(atom.get_altloc())     # Prints "A"
+    
+    atom.disordered_select("B")  # Select altloc B
+    print(atom.get_altloc())     # Prints "B"
+```
+
+### Selecting Alternate Conformations
+
+For point mutations or alternate residues:
+
+```python
+# Residue 10 has both SER and CYS conformations
+residue = chain[10]
+
+if residue.is_disordered():
+    residue.disordered_select("CYS")  # Select cysteine
+```
+
+## Selection Module
+
+The Selection module provides utilities for working with entity hierarchies:
+
+```python
+from Bio.PDB import Selection
+
+# Get all residues from structure
+res_list = Selection.unfold_entities(structure, "R")
+
+# Get all atoms from chain
+atom_list = Selection.unfold_entities(chain, "A")
+
+# Get unique parent residues from atom list
+residue_list = Selection.unfold_entities(atom_list, "R")
+
+# Get unique parent chains from atom list  
+chain_list = Selection.unfold_entities(atom_list, "C")
+```
+
+Entity level codes:
+- `"A"` - Atom
+- `"R"` - Residue
+- `"C"` - Chain
+- `"M"` - Model
+- `"S"` - Structure

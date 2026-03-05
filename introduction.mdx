@@ -1,0 +1,125 @@
+---
+title: Introduction to Biopython
+description: Learn what Biopython is, its key features, and how it can help with computational molecular biology
+---
+
+## What is Biopython?
+
+Biopython is a collection of freely available Python tools for computational molecular biology. Since its inception in 2000, Biopython has been continuously developed and maintained by a large international group of volunteers worldwide.
+
+As an open-source project, Biopython provides powerful libraries that make it easier to work with biological data, parse bioinformatics file formats, access online databases, and perform common sequence analysis tasks.
+
+<Note>
+  The Biopython Project is an international association of developers of freely available Python tools for computational molecular biology.
+</Note>
+
+## Key Features
+
+Biopython includes a comprehensive set of modules and tools for various bioinformatics tasks:
+
+### Sequence Handling
+- **Seq objects**: Standard sequence class for DNA, RNA, and protein sequences
+- **Sequence operations**: Translation, transcription, complement, reverse complement, and GC content calculation
+- **SeqRecord objects**: Sequences with annotations, identifiers, names, and descriptions
+
+### File Format Parsing
+
+Biopython can parse and write many common bioinformatics file formats:
+
+- **FASTA** - Simple sequence files
+- **GenBank** - NCBI's annotated sequence format
+- **FASTQ** - Sequences with quality scores
+- **Clustalw** - Multiple sequence alignments
+- **SwissProt** - Protein sequences and annotations
+- **PDB** - Protein structure files
+- And many more...
+
+<Card title="Bio.SeqIO Module" icon="file">
+  Files in supported formats can be iterated over record by record or indexed and accessed via a dictionary interface for efficient random access.
+</Card>
+
+### Database Access
+
+Code to interact with popular online bioinformatics databases:
+
+- **NCBI services**: Entrez, BLAST, PubMed
+- **ExPASy**: Swiss-Prot, Prosite searches
+- **UniProt**: Protein sequence and functional information
+
+### Sequence Analysis
+
+- **Bio.Align**: Pairwise and multiple sequence alignment tools
+- **Bio.Blast**: Run and parse BLAST searches
+- **Bio.motifs**: Sequence motif analysis
+- **Substitution matrices**: BLOSUM, PAM, and custom matrices
+
+### Structural Biology
+
+- **Bio.PDB**: Parse and analyze protein structure files (PDB, mmCIF, MMTF)
+- Structure manipulation and analysis
+- DSSP, NACCESS, and other structure analysis tools
+
+### Phylogenetics
+
+- **Bio.Phylo**: Parse, manipulate, and visualize phylogenetic trees
+- Support for Newick, NEXUS, PhyloXML formats
+- Integration with matplotlib for tree visualization
+- **Bio.Phylo.PAML**: Interface to PAML for evolutionary analysis
+
+### Additional Modules
+
+- **Bio.Cluster**: K-means, hierarchical clustering
+- **BioSQL**: Integration with BioSQL database schema (also supported by BioPerl and BioJava)
+- **Bio.PopGen**: Population genetics analysis
+- **Bio.Restriction**: Restriction enzyme analysis
+
+## Who Uses Biopython?
+
+Biopython is designed for:
+
+- **Researchers** performing computational molecular biology and bioinformatics analysis
+- **Bioinformaticians** building pipelines and analysis workflows
+- **Students** learning computational biology and Python programming
+- **Developers** creating bioinformatics tools and applications
+
+## Why Choose Biopython?
+
+<CardGroup cols={2}>
+  <Card title="Open Source" icon="code">
+    Freely available under the Biopython License Agreement, with some components dual-licensed under BSD 3-Clause License
+  </Card>
+  <Card title="Active Community" icon="users">
+    Developed by volunteers worldwide with active mailing lists and regular updates
+  </Card>
+  <Card title="Well Documented" icon="book">
+    Comprehensive tutorial, cookbook, API documentation, and wiki resources
+  </Card>
+  <Card title="Python Ecosystem" icon="python">
+    Integrates seamlessly with NumPy, matplotlib, pandas, and other scientific Python tools
+  </Card>
+</CardGroup>
+
+## Citation
+
+If you use Biopython in work contributing to a scientific publication, please cite:
+
+> Cock, P.J.A. et al. Biopython: freely available Python tools for computational molecular biology and bioinformatics. *Bioinformatics* 2009 Jun 1; 25(11) 1422-3  
+> https://doi.org/10.1093/bioinformatics/btp163
+
+For specific modules like Bio.PDB, Bio.Phylo, Bio.Cluster, or Bio.Graphics.GenomeDiagram, additional citations are available on the [Biopython website](http://www.biopython.org).
+
+## License
+
+Biopython is distributed under the Biopython License Agreement. Since Biopython 1.69, some files are explicitly dual licensed under your choice of the Biopython License Agreement or the BSD 3-Clause License.
+
+## Community and Support
+
+- **Website**: [biopython.org](https://biopython.org)
+- **Documentation**: [biopython.org/docs/latest](https://biopython.org/docs/latest/)
+- **GitHub**: [github.com/biopython/biopython](https://github.com/biopython/biopython)
+- **Mailing Lists**: [biopython.org/wiki/Mailing_lists](https://biopython.org/wiki/Mailing_lists)
+- **Issue Tracker**: [github.com/biopython/biopython/issues](https://github.com/biopython/biopython/issues)
+
+<Tip>
+  Join the Biopython community! Whether you're interested in code development, documentation, or just asking questions, the community welcomes contributors of all backgrounds and skill levels.
+</Tip>

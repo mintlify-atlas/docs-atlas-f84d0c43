@@ -1,80 +1,429 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quick Start Guide
+description: Get started with Biopython through hands-on examples - work with sequences, parse files, and perform common operations
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
-
-### Step 1: Set up your local environment
-
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
+This guide assumes you have:
+- Basic Python knowledge
+- Biopython installed (see [Installation Guide](/installation))
+- A Python interactive environment or script file
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  All examples use Python 3 syntax. The `>>>` represents the Python prompt.
 </Note>
+
+## Working with Sequences
+
+The central object in bioinformatics is the sequence. Let's start with Biopython's `Seq` object.
+
+### Creating Sequences
+
+Create a `Seq` object to represent DNA, RNA, or protein sequences:
+
+```python
+from Bio.Seq import Seq
+
+my_seq = Seq("AGTACACTGGT")
+print(my_seq)
+# Output: AGTACACTGGT
+```
+
+### Basic Sequence Operations
+
+The `Seq` object provides methods that plain Python strings don't have:
+
+<CodeGroup>
+```python Complement and Reverse Complement
+from Bio.Seq import Seq
+
+my_seq = Seq("AGTACACTGGT")
+
+print(my_seq.complement())
+# Output: TCATGTGACCA
+
+print(my_seq.reverse_complement())
+# Output: ACCAGTGTACT
+```
+
+```python Transcription and Translation
+from Bio.Seq import Seq
+
+# DNA sequence
+dna_seq = Seq("ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
+
+# Transcribe DNA to RNA
+rna_seq = dna_seq.transcribe()
+print(rna_seq)
+# Output: AUGGCCAUUGUAAUGGGCCGCUGAAAGGGUGCCCGAUAG
+
+# Translate to protein
+protein_seq = dna_seq.translate()
+print(protein_seq)
+# Output: MAIVMGR*KGAR*
+```
+
+```python Counting Bases
+from Bio.Seq import Seq
+
+my_seq = Seq("AAAATGA")
+
+# Count specific bases
+print(my_seq.count("A"))  # Output: 5
+print(my_seq.count("ATG"))  # Output: 1
+
+# Get GC content
+from Bio.SeqUtils import gc_fraction
+print(gc_fraction(my_seq))  # Output: 0.14285714285714285
+```
+</CodeGroup>
+
+<Tip>
+  The `Seq` object supports many string-like operations including slicing, concatenation, and searching.
+</Tip>
+
+### Sequence Slicing and Manipulation
+
+```python
+from Bio.Seq import Seq
+
+my_seq = Seq("GATCGATGGGCCTATATAGGATCGAAAATCGC")
+
+# Slicing works like Python strings
+print(my_seq[0:5])  # Output: GATCG
+print(my_seq[-5:])  # Output: AATCG
+
+# Concatenation
+seq1 = Seq("ACGT")
+seq2 = Seq("AACCGG")
+print(seq1 + seq2)  # Output: ACGTAACCGG
+
+# Length
+print(len(my_seq))  # Output: 33
+```
+
+## Parsing Sequence Files
+
+Biopython's `Bio.SeqIO` module makes it easy to read and write sequence files in various formats.
+
+### Reading FASTA Files
+
+The FASTA format is one of the most common sequence file formats:
+
+<Steps>
+  <Step title="Download Example Data">
+    First, let's get an example FASTA file. You can use the orchid dataset from the Biopython tutorial:
+
+    ```python
+    # Example FASTA file content:
+    # >gi|2765658|emb|Z78533.1|CIZ78533 C.irapeanum 5.8S rRNA gene
+    # CGTAACAAGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTGATGAGACCGTGG...
+    ```
+  </Step>
+
+  <Step title="Parse with SeqIO">
+    ```python
+    from Bio import SeqIO
+
+    # Parse FASTA file
+    for seq_record in SeqIO.parse("ls_orchid.fasta", "fasta"):
+        print(seq_record.id)
+        print(repr(seq_record.seq))
+        print(len(seq_record))
+    ```
+
+    Output:
+    ```
+    gi|2765658|emb|Z78533.1|CIZ78533
+    Seq('CGTAACAAGGTTTCCGTAGGTGAACCTGCGGAAGGATCATTGATGAGACCGTGG...CGC')
+    740
+    ```
+  </Step>
+
+  <Step title="Access Sequence Metadata">
+    ```python
+    from Bio import SeqIO
+
+    record = next(SeqIO.parse("ls_orchid.fasta", "fasta"))
+    
+    print(f"ID: {record.id}")
+    print(f"Name: {record.name}")
+    print(f"Description: {record.description}")
+    print(f"Sequence length: {len(record.seq)}")
+    ```
+  </Step>
+</Steps>
+
+### Reading GenBank Files
+
+GenBank files contain more annotation data than FASTA files:
+
+```python
+from Bio import SeqIO
+
+# Parse GenBank file - notice only the format changes!
+for seq_record in SeqIO.parse("ls_orchid.gbk", "genbank"):
+    print(seq_record.id)
+    print(repr(seq_record.seq))
+    print(len(seq_record))
+```
+
+<CodeGroup>
+```python Parse Single Record
+from Bio import SeqIO
+
+# If you know there's only one record, use read() instead of parse()
+record = SeqIO.read("single_record.gb", "genbank")
+print(f"Record: {record.id}")
+print(f"Features: {len(record.features)}")
+```
+
+```python Convert Between Formats
+from Bio import SeqIO
+
+# Convert GenBank to FASTA
+SeqIO.convert("input.gb", "genbank", "output.fasta", "fasta")
+
+# Or with more control:
+records = SeqIO.parse("input.gb", "genbank")
+SeqIO.write(records, "output.fasta", "fasta")
+```
+
+```python Index Large Files
+from Bio import SeqIO
+
+# For random access to large files
+record_dict = SeqIO.index("large_file.fasta", "fasta")
+
+# Access specific records by ID
+record = record_dict["gi|2765658|emb|Z78533.1|CIZ78533"]
+print(record.seq)
+```
+</CodeGroup>
+
+## Working with SeqRecord Objects
+
+While `Seq` objects hold just the sequence, `SeqRecord` objects include annotations:
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+# Create a SeqRecord
+my_seq = Seq("ATGCATGCATGC")
+my_record = SeqRecord(
+    my_seq,
+    id="example_001",
+    name="Example",
+    description="An example sequence record",
+)
+
+print(my_record.id)
+print(my_record.description)
+print(my_record.seq)
+```
+
+## Common Use Cases
+
+### Example 1: Calculate GC Content for Multiple Sequences
+
+```python
+from Bio import SeqIO
+from Bio.SeqUtils import gc_fraction
+
+# Read sequences and calculate GC content
+for record in SeqIO.parse("sequences.fasta", "fasta"):
+    gc_content = gc_fraction(record.seq) * 100
+    print(f"{record.id}: {gc_content:.2f}% GC")
+```
+
+### Example 2: Extract Sequences by Length
+
+```python
+from Bio import SeqIO
+
+# Filter sequences longer than 1000 bp
+long_sequences = []
+for record in SeqIO.parse("sequences.fasta", "fasta"):
+    if len(record.seq) > 1000:
+        long_sequences.append(record)
+
+# Write filtered sequences to new file
+SeqIO.write(long_sequences, "long_sequences.fasta", "fasta")
+print(f"Found {len(long_sequences)} sequences longer than 1000 bp")
+```
+
+### Example 3: Find Open Reading Frames (ORFs)
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqUtils import seq3
+
+def find_orfs(seq, min_length=100):
+    """Find open reading frames in a DNA sequence."""
+    orfs = []
+    # Check all three forward frames
+    for frame in range(3):
+        for i in range(frame, len(seq) - min_length + 1, 3):
+            codon = seq[i:i+3]
+            if codon == "ATG":  # Start codon
+                for j in range(i + 3, len(seq), 3):
+                    codon = seq[j:j+3]
+                    if codon in ["TAA", "TAG", "TGA"]:
+                        if j - i + 3 >= min_length:
+                            orfs.append(seq[i:j+3])
+                        break
+    return orfs
+
+# Example usage
+dna_seq = Seq("ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAGTAG")
+orfs = find_orfs(str(dna_seq))
+for orf in orfs:
+    print(f"ORF: {orf}")
+    print(f"Protein: {Seq(orf).translate()}")
+```
+
+### Example 4: Translate DNA to Protein
+
+```python
+from Bio.Seq import Seq
+
+# Translate a coding sequence
+coding_dna = Seq("ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
+
+# Standard translation
+protein = coding_dna.translate()
+print(protein)  # Output: MAIVMGR*KGAR*
+
+# Translate to the first stop codon
+protein = coding_dna.translate(to_stop=True)
+print(protein)  # Output: MAIVMGR
+
+# Use alternative genetic code (e.g., mitochondrial)
+protein = coding_dna.translate(table="Vertebrate Mitochondrial")
+print(protein)
+```
+
+<Warning>
+  Always ensure your sequence is in the correct reading frame before translation. Starting from the wrong position will produce incorrect results.
+</Warning>
+
+## Supported File Formats
+
+Bio.SeqIO supports many common formats:
+
+<CardGroup cols={2}>
+  <Card title="FASTA" icon="file-lines">
+    Simple sequence format with header lines starting with `>`
+  </Card>
+  <Card title="GenBank" icon="dna">
+    NCBI format with extensive annotations
+  </Card>
+  <Card title="FASTQ" icon="chart-line">
+    FASTA with quality scores for sequencing data
+  </Card>
+  <Card title="SwissProt" icon="flask">
+    Protein sequences with detailed annotations
+  </Card>
+  <Card title="PDB" icon="cube">
+    Protein structure files (also use Bio.PDB)
+  </Card>
+  <Card title="EMBL" icon="microscope">
+    European nucleotide archive format
+  </Card>
+</CardGroup>
+
+For a complete list, check the [SeqIO documentation](http://biopython.org/wiki/SeqIO).
+
+## Writing Sequences to Files
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio import SeqIO
+
+# Create sequence records
+records = [
+    SeqRecord(Seq("ACGT"), id="seq1", description="First sequence"),
+    SeqRecord(Seq("TGCA"), id="seq2", description="Second sequence"),
+]
+
+# Write to FASTA file
+SeqIO.write(records, "output.fasta", "fasta")
+
+# Or write a single record
+with open("single.fasta", "w") as output_handle:
+    SeqIO.write(records[0], output_handle, "fasta")
+```
+
+## Next Steps
+
+Now that you understand the basics, explore more advanced topics:
+
+<CardGroup cols={2}>
+  <Card title="Sequence Alignment" icon="align-left" href="/align/overview">
+    Learn about pairwise and multiple sequence alignment
+  </Card>
+  <Card title="BLAST Searches" icon="magnifying-glass" href="/analysis/blast">
+    Search sequence databases locally or via NCBI
+  </Card>
+  <Card title="Database Access" icon="database" href="/databases/entrez">
+    Access NCBI Entrez databases programmatically
+  </Card>
+  <Card title="Phylogenetics" icon="tree" href="/phylo/overview">
+    Work with phylogenetic trees and evolutionary analysis
+  </Card>
+</CardGroup>
+
+## Getting Help
+
+<Tip>
+  Use Python's built-in help system to explore Biopython:
+  ```python
+  from Bio import SeqIO
+  help(SeqIO)
+  
+  from Bio.Seq import Seq
+  help(Seq.translate)
+  ```
+</Tip>
+
+## Practice Exercise
+
+Try this exercise to reinforce what you've learned:
+
+<Steps>
+  <Step title="Create a DNA sequence">
+    ```python
+    from Bio.Seq import Seq
+    dna = Seq("ATGGTGCATCTGACTCCTGAGGAGAAGTCTGCCGTTACTGCCCTGTGGGGCAAGGTG")
+    ```
+  </Step>
+
+  <Step title="Get the reverse complement">
+    ```python
+    rev_comp = dna.reverse_complement()
+    print(f"Reverse complement: {rev_comp}")
+    ```
+  </Step>
+
+  <Step title="Translate to protein">
+    ```python
+    protein = dna.translate()
+    print(f"Protein: {protein}")
+    ```
+  </Step>
+
+  <Step title="Calculate GC content">
+    ```python
+    from Bio.SeqUtils import gc_fraction
+    gc = gc_fraction(dna) * 100
+    print(f"GC content: {gc:.2f}%")
+    ```
+  </Step>
+</Steps>
+
+<Check>
+  Congratulations! You now know the basics of working with sequences in Biopython. Continue exploring the documentation to learn about more advanced features.
+</Check>

@@ -1,0 +1,288 @@
+---
+title: Bio.SearchIO
+description: Unified interface for parsing sequence search output files
+---
+
+The `Bio.SearchIO` module provides a unified interface for parsing, indexing, and writing sequence search output files from various programs including BLAST, HMMER, BLAT, and more.
+
+## Main Functions
+
+### parse()
+
+Iterate over search tool output file as QueryResult objects.
+
+```python
+from Bio import SearchIO
+
+for qresult in SearchIO.parse('blast_output.xml', 'blast-xml'):
+    print(f"Query {qresult.id}: {len(qresult)} hits")
+    for hit in qresult:
+        print(f"  Hit: {hit.id}")
+```
+
+**Parameters:**
+
+- `handle`: File handle or filename as string
+- `format` (str): Format name (lowercase, e.g., "blast-xml", "hmmer3-text")
+- `**kwargs`: Format-specific keyword arguments
+
+**Returns:** Generator yielding QueryResult objects
+
+**Source:** `Bio/SearchIO/__init__.py:264`
+
+### read()
+
+Turn a search output file containing one query into a single QueryResult.
+
+```python
+from Bio import SearchIO
+
+qresult = SearchIO.read('single_query.xml', 'blast-xml')
+print(f"{qresult.id}: {len(qresult)} hits")
+```
+
+**Parameters:**
+
+- `handle`: File handle or filename as string
+- `format` (str): Format name (lowercase)
+- `**kwargs`: Format-specific keyword arguments
+
+**Returns:** Single QueryResult object
+
+**Raises:** ValueError if file contains zero or more than one query result
+
+**Source:** `Bio/SearchIO/__init__.py:314`
+
+### to_dict()
+
+Convert QueryResult iterator or list into a dictionary.
+
+```python
+from Bio import SearchIO
+
+qresults = SearchIO.parse('blast_output.xml', 'blast-xml')
+result_dict = SearchIO.to_dict(qresults)
+print(list(result_dict.keys()))
+```
+
+**Parameters:**
+
+- `qresults`: Iterable returning QueryResult objects
+- `key_function` (callable, optional): Callback function to generate dictionary keys (default: uses .id)
+
+**Returns:** Dictionary mapping keys to QueryResult objects
+
+**Source:** `Bio/SearchIO/__init__.py:365`
+
+### index()
+
+Index a search output file and return a dictionary-like object.
+
+```python
+from Bio import SearchIO
+
+result_index = SearchIO.index('large_blast.xml', 'blast-xml')
+qresult = result_index['query_id_1']
+result_index.close()
+```
+
+**Parameters:**
+
+- `filename` (str): Name of file to be indexed
+- `format` (str): Format name (lowercase)
+- `key_function` (callable, optional): Callback function to generate keys
+- `**kwargs`: Format-specific keyword arguments
+
+**Returns:** Dictionary-like object for random access to QueryResult objects
+
+**Source:** `Bio/SearchIO/__init__.py:426`
+
+### index_db()
+
+Index several search output files into an SQLite database.
+
+```python
+from Bio import SearchIO
+
+files = ['blast1.xml', 'blast2.xml']
+db_index = SearchIO.index_db('search_index.db', files, 'blast-xml')
+qresult = db_index['query_id']
+db_index.close()
+```
+
+**Parameters:**
+
+- `index_filename` (str): SQLite database filename
+- `filenames` (list or str): List of filenames to index
+- `format` (str): Format name (lowercase)
+- `key_function` (callable, optional): Callback function to generate keys
+- `**kwargs`: Format-specific keyword arguments
+
+**Returns:** Dictionary-like SQLite database object for persistent indexing
+
+**Source:** `Bio/SearchIO/__init__.py:497`
+
+### write()
+
+Write QueryResult objects to a file in the specified format.
+
+```python
+from Bio import SearchIO
+
+qresults = SearchIO.parse('input.xml', 'blast-xml')
+SearchIO.write(qresults, 'output.tab', 'blast-tab')
+```
+
+**Parameters:**
+
+- `qresults`: QueryResult object or iterable of QueryResult objects
+- `handle`: File handle or filename as string
+- `format` (str): Output format name
+- `**kwargs`: Format-specific keyword arguments
+
+**Returns:** Tuple of (QueryResult count, Hit count, HSP count, HSPFragment count)
+
+**Source:** `Bio/SearchIO/__init__.py:578`
+
+### convert()
+
+Convert between two search output formats.
+
+```python
+from Bio import SearchIO
+
+SearchIO.convert(
+    'input.xml', 'blast-xml',
+    'output.tab', 'blast-tab',
+    out_kwargs={'comments': True}
+)
+```
+
+**Parameters:**
+
+- `in_file` (str): Input filename or handle
+- `in_format` (str): Input format name
+- `out_file` (str): Output filename or handle
+- `out_format` (str): Output format name
+- `in_kwargs` (dict, optional): Input format keyword arguments
+- `out_kwargs` (dict, optional): Output format keyword arguments
+
+**Returns:** Tuple of (QueryResult count, Hit count, HSP count, HSPFragment count)
+
+**Source:** `Bio/SearchIO/__init__.py:626`
+
+## SearchIO Object Model
+
+### QueryResult
+
+Represents a search query and contains all results.
+
+**Attributes:**
+
+- `id` (str): Query identifier
+- `description` (str): Query description
+- `hits` (list): List of Hit objects
+- `seq_len` (int): Query sequence length
+
+**Methods:**
+
+- `__len__()`: Returns number of hits
+- `__iter__()`: Iterates over Hit objects
+- `__getitem__(key)`: Access hits by index or slice
+
+**Source:** `Bio/SearchIO/_model/query.py`
+
+### Hit
+
+Represents a database hit.
+
+**Attributes:**
+
+- `id` (str): Hit identifier
+- `description` (str): Hit description
+- `hsps` (list): List of HSP objects
+- `seq_len` (int): Hit sequence length
+
+**Methods:**
+
+- `__len__()`: Returns number of HSPs
+- `__iter__()`: Iterates over HSP objects
+
+**Source:** `Bio/SearchIO/_model/hit.py`
+
+### HSP
+
+Represents high-scoring pair(s) - alignment region(s).
+
+**Attributes:**
+
+- `query_id` (str): Query sequence identifier
+- `hit_id` (str): Hit sequence identifier
+- `evalue` (float): E-value
+- `bitscore` (float): Bit score
+- `aln_span` (int): Alignment span
+- `query_start` (int): Query start position (0-based)
+- `query_end` (int): Query end position (0-based)
+- `hit_start` (int): Hit start position (0-based)
+- `hit_end` (int): Hit end position (0-based)
+
+**Source:** `Bio/SearchIO/_model/hsp.py`
+
+## Supported Formats
+
+**Parse, Index, and Write:**
+
+- `blast-tab`: BLAST+ tabular output
+- `blast-xml`: BLAST+ XML output
+- `blat-psl`: BLAT PSL format
+- `hmmer3-tab`: HMMER3 table output
+- `hmmer3-domtab`: HMMER3 domain table output
+
+**Parse and Index:**
+
+- `exonerate-text`: Exonerate plain text output
+- `exonerate-vulgar`: Exonerate vulgar line
+- `exonerate-cigar`: Exonerate cigar line
+- `fasta-m10`: FASTA -m 10 output
+- `hmmer3-text`: HMMER3 text output
+- `hmmer2-text`: HMMER2 text output
+- `infernal-tab`: Infernal tabular output
+- `infernal-text`: Infernal text output
+
+**Parse Only:**
+
+- `hhsuite2-text`: HHSUITE plain text output
+
+## Example
+
+```python
+from Bio import SearchIO
+
+# Parse BLAST XML
+for qresult in SearchIO.parse('blast_results.xml', 'blast-xml'):
+    print(f"Query: {qresult.id}")
+    print(f"Description: {qresult.description}")
+    print(f"Number of hits: {len(qresult)}")
+    
+    for hit in qresult[:5]:  # Top 5 hits
+        print(f"\n  Hit: {hit.id}")
+        print(f"  Description: {hit.description}")
+        
+        for hsp in hit.hsps:
+            print(f"    E-value: {hsp.evalue}")
+            print(f"    Bit score: {hsp.bitscore}")
+            print(f"    Query: {hsp.query_start}-{hsp.query_end}")
+            print(f"    Hit: {hsp.hit_start}-{hsp.hit_end}")
+
+# Convert formats
+SearchIO.convert(
+    'blast.xml', 'blast-xml',
+    'blast.tab', 'blast-tab',
+    out_kwargs={'comments': True}
+)
+
+# Index large file
+idx = SearchIO.index('large_blast.xml', 'blast-xml')
+qresult = idx['specific_query']
+idx.close()
+```

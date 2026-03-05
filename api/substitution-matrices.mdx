@@ -1,0 +1,295 @@
+---
+title: Substitution Matrices
+---
+
+Substitution matrices for sequence alignment.
+
+## Module: Bio.Align.substitution_matrices
+
+## Classes
+
+### Array
+
+```python
+Array(alphabet=None, dims=None, data=None, dtype=float)
+```
+
+NumPy array subclass indexed by integers and by letters.
+
+This class extends NumPy arrays to allow indexing by single letters or tuples of letters, in addition to standard integer indexing.
+
+<ParamField path="alphabet" type="str or tuple">
+  The alphabet to use for letter-based indexing. If None and data is provided, the alphabet is inferred from the data keys.
+</ParamField>
+
+<ParamField path="dims" type="int">
+  Number of dimensions (1 or 2). If None, inferred from data or alphabet.
+</ParamField>
+
+<ParamField path="data" type="dict or numpy.ndarray">
+  Initial data for the array. Can be a dictionary with letter keys (1D) or tuple keys (2D), or a NumPy array.
+</ParamField>
+
+<ParamField path="dtype" type="type">
+  Data type for the array (default: float).
+</ParamField>
+
+#### Attributes
+
+- `alphabet`: The alphabet used for letter-based indexing
+- All standard NumPy array attributes (shape, dtype, ndim, etc.)
+
+#### Methods
+
+##### get(key, value=None)
+
+```python
+get(key, value=None)
+```
+
+Return the value of the key if found; return value otherwise.
+
+<ParamField path="key" type="str or tuple">
+  The letter or tuple of letters to look up.
+</ParamField>
+
+<ParamField path="value" type="any">
+  Default value to return if key is not found (default: None).
+</ParamField>
+
+**Returns:** The value associated with the key, or the default value.
+
+##### keys()
+
+```python
+keys() -> tuple
+```
+
+Return a tuple with the keys associated with the array.
+
+For 1D arrays, returns individual letters. For 2D arrays, returns tuples of letter pairs.
+
+**Returns:** Tuple of keys.
+
+##### values()
+
+```python
+values() -> tuple
+```
+
+Return a tuple with the values stored in the array.
+
+**Returns:** Tuple of values in the array.
+
+##### items()
+
+```python
+items() -> iterator
+```
+
+Return an iterator of (key, value) pairs in the array.
+
+**Returns:** Iterator yielding (key, value) pairs.
+
+##### update(E=None, **F)
+
+```python
+update(E=None, **F)
+```
+
+Update the array from dict/iterable E and F.
+
+<ParamField path="E" type="dict or iterable">
+  Dictionary or iterable of (key, value) pairs to update.
+</ParamField>
+
+<ParamField path="**F" type="various">
+  Additional keyword arguments as key=value pairs.
+</ParamField>
+
+##### select(alphabet)
+
+```python
+select(alphabet) -> Array
+```
+
+Subset the array by selecting the letters from the specified alphabet.
+
+<ParamField path="alphabet" type="str or tuple">
+  The alphabet to select from the current array.
+</ParamField>
+
+**Returns:** A new Array with only the selected letters.
+
+##### format(fmt="")
+
+```python
+format(fmt="") -> str
+```
+
+Return a string representation of the array.
+
+<ParamField path="fmt" type="str">
+  Number format string (default: "%i" for integers, "%.1f" for floats).
+</ParamField>
+
+**Returns:** Formatted string representation of the array.
+
+#### Indexing
+
+Array objects support both integer indexing and letter-based indexing:
+
+```python
+# Integer indexing
+value = matrix[0, 1]
+
+# Letter-based indexing
+value = matrix['A', 'C']
+value = matrix['A']  # For 1D arrays
+
+# Mixed indexing works for 2D arrays
+value = matrix[0, 'C']
+```
+
+## Functions
+
+### read(handle, dtype=float)
+
+```python
+read(handle, dtype=float) -> Array
+```
+
+Parse the file and return an Array object.
+
+<ParamField path="handle" type="str or file-like">
+  File path or file handle to read the substitution matrix from.
+</ParamField>
+
+<ParamField path="dtype" type="type">
+  Data type for the array values (default: float).
+</ParamField>
+
+**Returns:** An Array object containing the substitution matrix.
+
+### load(name=None)
+
+```python
+load(name=None) -> Array or list
+```
+
+Load and return a precalculated substitution matrix.
+
+<ParamField path="name" type="str or None">
+  Name of the substitution matrix to load (e.g., "BLOSUM62", "PAM250"). If None, returns a list of available matrix names.
+</ParamField>
+
+**Returns:** If name is provided, returns an Array object with the substitution matrix. If name is None, returns a sorted list of available matrix names.
+
+## Available Matrices
+
+Biopython includes many commonly used substitution matrices:
+
+### Protein Matrices
+
+- **BLOSUM series**: BLOSUM45, BLOSUM50, BLOSUM62, BLOSUM80, BLOSUM90
+- **PAM series**: PAM30, PAM70, PAM250
+- **Other**: BENNER6, BENNER22, BENNER74, DAYHOFF, FENG, GENETIC, GONNET1992, HOXD70, JOHNSON, JONES, LEVIN, MCLACHLAN, MDM78, NUC.4.4, RAO, RISLER, SCHNEIDER, STR, STRUCTURE
+
+### DNA/RNA Matrices
+
+- **BLASTN**: Default BLAST nucleotide matrix
+- **MEGABLAST**: MEGABLAST scoring matrix
+- **NUC series**: Various nucleotide matrices
+
+## Example Usage
+
+```python
+from Bio.Align import substitution_matrices
+
+# List available matrices
+available = substitution_matrices.load()
+print("Available matrices:", available)
+
+# Load a matrix
+blosum62 = substitution_matrices.load("BLOSUM62")
+
+# Access matrix values
+print("A vs A:", blosum62['A', 'A'])
+print("A vs C:", blosum62['A', 'C'])
+
+# Get the alphabet
+print("Alphabet:", blosum62.alphabet)
+
+# Print the matrix
+print(blosum62)
+
+# Use with PairwiseAligner
+from Bio import Align
+aligner = Align.PairwiseAligner()
+aligner.substitution_matrix = blosum62
+aligner.open_gap_score = -10
+aligner.extend_gap_score = -0.5
+
+alignments = aligner.align("KEVLA", "EVL")
+for alignment in alignments:
+    print(f"Score: {alignment.score}")
+    print(alignment)
+
+# Create a custom matrix
+import numpy as np
+custom = substitution_matrices.Array(
+    alphabet="ACGT",
+    dims=2,
+    data=np.array([[1, -1, -1, -1],
+                   [-1, 1, -1, -1],
+                   [-1, -1, 1, -1],
+                   [-1, -1, -1, 1]])
+)
+print("Custom matrix:")
+print(custom)
+
+# Create from dictionary
+matrix_dict = {
+    ('A', 'A'): 2,
+    ('A', 'C'): -1,
+    ('C', 'A'): -1,
+    ('C', 'C'): 2
+}
+custom2 = substitution_matrices.Array(data=matrix_dict)
+print("From dict:")
+print(custom2)
+
+# Select subset of alphabet
+reduced = blosum62.select("ACDEFGHIKLMNPQRSTVWY")  # Standard amino acids only
+print("Reduced alphabet matrix:")
+print(reduced)
+
+# Read from file
+matrix = substitution_matrices.read("my_matrix.txt")
+```
+
+## Matrix File Format
+
+Substitution matrices can be stored in text files with the following format:
+
+### 2D Matrix Format
+
+```
+# Comments start with #
+# Header line (optional)
+   A  C  G  T
+A  2 -1 -1 -1
+C -1  2 -1 -1
+G -1 -1  2 -1
+T -1 -1 -1  2
+```
+
+### 1D Array Format
+
+```
+# Comments start with #
+A 0.25
+C 0.25
+G 0.25
+T 0.25
+```

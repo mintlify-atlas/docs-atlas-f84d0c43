@@ -1,0 +1,506 @@
+---
+title: "Sequence Motifs"
+description: "Analyze sequence motifs, build position weight matrices, and search sequences using Bio.motifs"
+---
+
+## Overview
+
+The `Bio.motifs` module provides tools for sequence motif analysis, including:
+
+- Creating motifs from sequence instances
+- Reading motifs from various formats (JASPAR, TRANSFAC, MEME, AlignACE)
+- Computing position weight matrices (PWM) and position-specific scoring matrices (PSSM)
+- Searching sequences for motif occurrences
+- Calculating information content and relative entropy
+
+<Note>
+NumPy is required for the Bio.motifs module. Install it with: `pip install numpy`
+</Note>
+
+## Creating Motifs
+
+### From Sequence Instances
+
+Create a motif from a list of aligned sequences:
+
+```python
+from Bio import motifs
+from Bio.Seq import Seq
+
+# Create motif from instances
+instances = [
+    Seq("TACAA"),
+    Seq("TACGC"),
+    Seq("TACAC"),
+    Seq("TACCC"),
+    Seq("AACCC"),
+    Seq("AATGC"),
+    Seq("AATGC"),
+]
+
+m = motifs.create(instances)
+
+print(m)
+# TACAA
+# TACGC
+# TACAC
+# TACCC
+# AACCC
+# AATGC
+# AATGC
+```
+
+### From Counts Matrix
+
+Create a motif directly from nucleotide counts:
+
+```python
+from Bio import motifs
+
+counts = {
+    'A': [3, 7, 0, 2, 1],
+    'C': [0, 0, 5, 2, 6],
+    'G': [0, 0, 0, 3, 0],
+    'T': [4, 0, 2, 0, 0]
+}
+
+m = motifs.Motif(alphabet="ACGT", counts=counts)
+print(m.consensus)
+# TACGC
+```
+
+## Motif Properties
+
+### Consensus Sequences
+
+```python
+from Bio import motifs
+from Bio.Seq import Seq
+
+instances = [
+    Seq("TACAA"),
+    Seq("TACGC"),
+    Seq("TACAC"),
+    Seq("TACCC"),
+]
+
+m = motifs.create(instances)
+
+# Consensus (most common base at each position)
+print(m.consensus)
+# TACAC
+
+# Anticonsensus (least common base)
+print(m.anticonsensus)
+# CGGTG
+
+# Degenerate consensus (with ambiguity codes)
+print(m.degenerate_consensus)
+# WACVC
+```
+
+### Counts Matrix
+
+Access nucleotide frequencies:
+
+```python
+# Print counts matrix
+print(m.counts)
+#         0      1      2      3      4
+# A:   3.00   7.00   0.00   2.00   1.00
+# C:   0.00   0.00   5.00   2.00   6.00
+# G:   0.00   0.00   0.00   3.00   0.00
+# T:   4.00   0.00   2.00   0.00   0.00
+
+# Access specific counts
+print(m.counts['A'])           # [3.0, 7.0, 0.0, 2.0, 1.0]
+print(m.counts['A', 0])        # 3.0
+print(m.counts[:, 2])          # {'A': 0.0, 'C': 5.0, 'T': 2.0, 'G': 0.0}
+```
+
+### Length
+
+```python
+print(len(m))  # 5
+print(m.length)  # 5
+```
+
+## Position Weight Matrices
+
+### Creating a PWM
+
+Position Weight Matrices represent normalized frequencies:
+
+```python
+from Bio import motifs
+from Bio.Seq import Seq
+
+instances = [
+    Seq("TACGTA"),
+    Seq("TACGTC"),
+    Seq("TACGTT"),
+]
+
+m = motifs.create(instances)
+
+# Set pseudocounts (for zero-count positions)
+m.pseudocounts = 0.5
+
+# Calculate PWM (normalized frequencies)
+pwm = m.pwm
+print(pwm)
+#         0       1       2       3       4       5
+# A:  0.000   1.000   0.000   0.000   0.000   0.125
+# C:  0.000   0.000   1.000   0.000   0.000   0.375
+# G:  0.000   0.000   0.000   1.000   0.000   0.125
+# T:  1.000   0.000   0.000   0.000   1.000   0.375
+```
+
+### Background Frequencies
+
+```python
+# Set background frequencies (default is uniform)
+m.background = {'A': 0.3, 'C': 0.2, 'G': 0.2, 'T': 0.3}
+
+# Or set GC content for DNA/RNA
+m.background = 0.4  # 40% GC content
+```
+
+## Position-Specific Scoring Matrices
+
+### Creating a PSSM
+
+PSSM (log-odds matrix) for scoring sequences:
+
+```python
+from Bio import motifs
+from Bio.Seq import Seq
+
+instances = [
+    Seq("TACGTA"),
+    Seq("TACGTC"),
+    Seq("TACGTT"),
+]
+
+m = motifs.create(instances)
+m.pseudocounts = 0.5
+m.background = 0.5  # 50% GC content
+
+# Calculate PSSM (log-odds scores)
+pssm = m.pssm
+print(pssm)
+#         0       1       2       3       4       5
+# A: -5.129   1.386  -5.129  -5.129  -5.129  -1.000
+# C: -5.129  -5.129   1.386  -5.129  -5.129   0.585
+# G: -5.129  -5.129  -5.129   1.386  -5.129  -1.000
+# T:  1.386  -5.129  -5.129  -5.129   1.386   0.585
+```
+
+### Scoring Sequences
+
+Score sequences using the PSSM:
+
+```python
+test_seq = Seq("TACGTA")
+
+# Calculate score
+score = pssm.calculate(test_seq)
+print(f"Score: {score}")  # High score for exact match
+
+# Calculate score at all positions
+from Bio import SeqIO
+
+record = SeqIO.read("sequence.fasta", "fasta")
+for position, score in pssm.search(record.seq, threshold=5.0):
+    print(f"Position {position}: score {score:.2f}")
+```
+
+## Searching for Motifs
+
+### Find Motif Occurrences
+
+```python
+from Bio import motifs
+from Bio.Seq import Seq
+
+# Create motif
+instances = [
+    Seq("TACGTA"),
+    Seq("TACGTC"),
+    Seq("TACGTT"),
+]
+m = motifs.create(instances)
+m.pseudocounts = 0.5
+pssm = m.pssm
+
+# Search a sequence
+sequence = Seq("ATGTACGTAATAGCCTA")
+
+# Find all positions above threshold
+for position, score in pssm.search(sequence, threshold=5.0):
+    print(f"Found at position {position}")
+    print(f"Score: {score:.2f}")
+    print(f"Sequence: {sequence[position:position+len(m)]}")
+    print()
+```
+
+### Distribution of Scores
+
+Calculate score thresholds:
+
+```python
+# Calculate score distribution
+distribution = pssm.distribution(background=m.background)
+
+# Find threshold for 5% false positive rate
+threshold = distribution.threshold_fpr(0.05)
+print(f"Threshold (5% FPR): {threshold:.2f}")
+
+# Find threshold for p-value
+threshold = distribution.threshold_patser()
+print(f"Threshold (PATSER): {threshold:.2f}")
+```
+
+## Motif Comparison
+
+### Reverse Complement
+
+```python
+from Bio import motifs
+from Bio.Seq import Seq
+
+instances = [
+    Seq("TACGTA"),
+    Seq("TACGTC"),
+]
+m = motifs.create(instances)
+
+# Get reverse complement
+rc = m.reverse_complement()
+print(f"Original consensus: {m.consensus}")
+print(f"RC consensus: {rc.consensus}")
+```
+
+### Slicing Motifs
+
+```python
+# Extract positions 2-5 from motif
+sub_motif = m[2:5]
+print(sub_motif.consensus)
+```
+
+## Reading Motif Files
+
+### JASPAR Format
+
+```python
+from Bio import motifs
+
+# Read single JASPAR motif
+with open("SRF.pfm") as handle:
+    m = motifs.read(handle, "pfm")
+    print(m.name)
+    print(m.consensus)
+
+# Parse multiple motifs
+with open("jaspar_motifs.jaspar") as handle:
+    for m in motifs.parse(handle, "jaspar"):
+        print(f"{m.name}: {m.consensus}")
+```
+
+### TRANSFAC Format
+
+```python
+from Bio import motifs
+
+with open("transfac.dat") as handle:
+    for m in motifs.parse(handle, "transfac"):
+        print(f"ID: {m.name}")
+        print(f"Consensus: {m.consensus}")
+        print(f"Matrix:")
+        print(m.counts)
+        print()
+```
+
+### MEME Format
+
+```python
+from Bio import motifs
+
+with open("meme_output.txt") as handle:
+    for m in motifs.parse(handle, "meme"):
+        print(f"Motif {m.name}")
+        print(f"Width: {m.length}")
+        print(f"Sites: {m.num_occurrences}")
+        print(f"E-value: {m.evalue}")
+        print(f"Consensus: {m.consensus}")
+        print()
+```
+
+### AlignACE Format
+
+```python
+from Bio import motifs
+
+with open("alignace.out") as handle:
+    for m in motifs.parse(handle, "alignace"):
+        print(f"Consensus: {m.consensus}")
+        print(f"Instances: {len(m.alignment)}")
+```
+
+## Writing Motifs
+
+### Export to JASPAR
+
+```python
+from Bio import motifs
+from Bio.Seq import Seq
+
+instances = [Seq("TACGTA"), Seq("TACGTC")]
+m = motifs.create(instances)
+m.name = "MyMotif"
+
+# Write as JASPAR PFM
+jaspar_str = format(m, "pfm")
+print(jaspar_str)
+
+with open("motif.pfm", "w") as output:
+    output.write(jaspar_str)
+```
+
+### Export to TRANSFAC
+
+```python
+transfac_str = format(m, "transfac")
+with open("motif.transfac", "w") as output:
+    output.write(transfac_str)
+```
+
+## Information Content
+
+### Relative Entropy
+
+Calculate information content at each position:
+
+```python
+from Bio import motifs
+from Bio.Seq import Seq
+
+instances = [
+    Seq("TACAA"),
+    Seq("TACGC"),
+    Seq("TACAC"),
+]
+m = motifs.create(instances)
+m.pseudocounts = 0.5
+
+# Calculate relative entropy (information content)
+entropy = m.relative_entropy
+print("Relative entropy per position:")
+for i, h in enumerate(entropy):
+    print(f"Position {i}: {h:.3f} bits")
+
+total_ic = sum(entropy)
+print(f"\nTotal information content: {total_ic:.3f} bits")
+```
+
+## Complete Example
+
+```python
+from Bio import motifs
+from Bio.Seq import Seq
+from Bio import SeqIO
+
+# Create motif from known binding sites
+instances = [
+    Seq("GCCCATATATGG"),
+    Seq("GCCCATATATGG"),
+    Seq("GACCATATATGG"),
+    Seq("GGCCATATATGG"),
+    Seq("GACCATATATGG"),
+]
+
+print("Creating motif from instances...")
+m = motifs.create(instances, alphabet="ACGT")
+m.name = "SRF_binding_site"
+
+print(f"\nMotif: {m.name}")
+print(f"Length: {len(m)}")
+print(f"Consensus: {m.consensus}")
+print(f"Degenerate: {m.degenerate_consensus}")
+
+# Set parameters
+m.pseudocounts = 0.5
+m.background = 0.5  # 50% GC content
+
+print("\nCounts matrix:")
+print(m.counts)
+
+# Calculate PSSM
+print("\nCreating PSSM...")
+pssm = m.pssm
+
+# Calculate information content
+print("\nInformation content per position:")
+for i, ic in enumerate(m.relative_entropy):
+    print(f"Position {i+1}: {ic:.2f} bits")
+
+# Search for motif in a sequence
+print("\nSearching for motif occurrences...")
+sequence = Seq("ATGCCCGCCCATATATGGCTAATGGCCATATATGGTTA")
+
+# Find occurrences above threshold
+threshold = 8.0
+occurrences = []
+
+for position, score in pssm.search(sequence, threshold=threshold):
+    match_seq = sequence[position:position+len(m)]
+    occurrences.append((position, score, match_seq))
+    print(f"Position {position+1}: {match_seq} (score: {score:.2f})")
+
+print(f"\nFound {len(occurrences)} occurrences above threshold {threshold}")
+
+# Export motif to file
+print("\nExporting motif to JASPAR format...")
+with open("motif.pfm", "w") as output:
+    output.write(format(m, "pfm"))
+print("Motif saved to motif.pfm")
+```
+
+## WebLogo Generation
+
+Generate sequence logos using WebLogo service:
+
+```python
+from Bio import motifs
+from Bio.Seq import Seq
+
+instances = [
+    Seq("TACAA"),
+    Seq("TACGC"),
+    Seq("TACAC"),
+]
+m = motifs.create(instances)
+
+# Generate PNG logo
+m.weblogo("motif_logo.png")
+
+# Generate PDF with custom parameters
+m.weblogo(
+    "motif_logo.pdf",
+    fmt="PDF",
+    logo_title="My Motif",
+    color_scheme="color_classic"
+)
+```
+
+<Note>
+WebLogo generation requires an internet connection as it uses the Berkeley WebLogo web service.
+</Note>
+
+## See Also
+
+- [Sequence objects](/api/seq) - Working with DNA/RNA sequences
+- [BLAST searches](/analysis/blast) - Finding similar sequences
+- [Motif databases](https://jaspar.genereg.net/) - JASPAR transcription factor database
+- [MEME Suite](https://meme-suite.org/) - Motif discovery tools

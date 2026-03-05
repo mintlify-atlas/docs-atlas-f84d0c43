@@ -1,0 +1,304 @@
+---
+title: Bio.TogoWS
+description: Access TogoWS integrated web services from DBCLS, Japan
+---
+
+## Overview
+
+The `Bio.TogoWS` module provides access to TogoWS (from DBCLS, Japan), which acts as a proxy to shield you from different database provider APIs.
+
+**TogoWS website:** http://togows.dbcls.jp/
+
+**REST API documentation:** http://togows.dbcls.jp/site/en/rest.html
+
+## Rate Limiting
+
+Biopython enforces a limit of **3 requests per second** to avoid overloading the TogoWS service. This is automatically handled by all functions.
+
+## Entry Functions
+
+### entry()
+
+```python
+entry(db, id, format=None, field=None)
+```
+
+Fetch a record from a TogoWS database.
+
+**Parameters:**
+- `db` (str): Database name
+- `id` (str or list): Identifier(s) - single string or list of strings
+- `format` (str, optional): Return format (e.g., "xml", "json", "gff", "fasta", "ttl")
+- `field` (str, optional): Specific field to extract (e.g., "au" or "authors" for PubMed)
+
+**Supported databases:**
+- **KEGG:** compound, drug, enzyme, genes, glycan, orthology, reaction, module, pathway
+- **DDBj:** ddbj, dad, pdb
+- **NCBI:** nuccore, nucest, nucgss, nucleotide, protein, gene, omim, homologue, snp, mesh, pubmed
+- **EBI:** embl, uniprot, uniparc, uniref100, uniref90, uniref50
+
+For current list see: http://togows.dbcls.jp/entry/
+
+**Returns:** Text handle to results
+
+**Example:**
+```python
+from Bio import TogoWS
+
+# Fetch a nucleotide record in FASTA format
+handle = TogoWS.entry("nucleotide", "6273291", format="fasta")
+print(handle.read())
+handle.close()
+
+# Fetch multiple records
+handle = TogoWS.entry("nucleotide", ["6273291", "6273290"], format="fasta")
+print(handle.read())
+handle.close()
+
+# Fetch protein in JSON format
+handle = TogoWS.entry("uniprot", "P12345", format="json")
+import json
+data = json.loads(handle.read())
+handle.close()
+
+# Extract specific field from PubMed
+handle = TogoWS.entry("pubmed", "16381885", field="title")
+print(handle.read())
+handle.close()
+```
+
+## Search Functions
+
+### search()
+
+```python
+search(db, query, offset=None, limit=None, format=None)
+```
+
+Search a TogoWS database.
+
+Low-level function for direct access to search API. For most use cases, consider using `search_iter()` instead.
+
+**Parameters:**
+- `db` (str): Database name
+- `query` (str): Search term
+- `offset` (int, optional): Starting position (1-based)
+- `limit` (int, optional): Number of results to return (max 100)
+- `format` (str, optional): Return format ("json", "ttl")
+
+**Returns:** Handle to text results (one ID per line by default)
+
+**Example:**
+```python
+from Bio import TogoWS
+
+# Search for first 10 results
+handle = TogoWS.search("pubmed", "diabetes+human", offset=1, limit=10)
+for line in handle:
+    print(line.strip())
+handle.close()
+```
+
+### search_count()
+
+```python
+search_count(db, query)
+```
+
+Get the number of matches for a search query.
+
+**Parameters:**
+- `db` (str): Database name
+- `query` (str): Search term
+
+**Returns:** Integer count of results
+
+**Example:**
+```python
+from Bio import TogoWS
+
+count = TogoWS.search_count("pubmed", "diabetes+human")
+print(f"Found {count} results")
+```
+
+### search_iter()
+
+```python
+search_iter(db, query, limit=None, batch=100)
+```
+
+Iterate over search results (generator function).
+
+Automatically handles batching and pagination. Recommended for most search operations.
+
+**Parameters:**
+- `db` (str): Database name
+- `query` (str): Search term
+- `limit` (int, optional): Maximum number of results to return
+- `batch` (int): Results per batch (default 100, max 100)
+
+**Returns:** Generator yielding identifiers
+
+**Example:**
+```python
+from Bio import TogoWS
+
+# Iterate over search results
+for id in TogoWS.search_iter("pubmed", "biopython", limit=20):
+    print(f"PubMed ID: {id}")
+    # Optionally fetch the full entry
+    # handle = TogoWS.entry("pubmed", id)
+    # ...
+```
+
+## Conversion Function
+
+### convert()
+
+```python
+convert(data, in_format, out_format)
+```
+
+Convert between file formats using TogoWS.
+
+**Parameters:**
+- `data` (str or handle): Input data or handle containing records
+- `in_format` (str): Input format (e.g., "genbank")
+- `out_format` (str): Output format (e.g., "fasta")
+
+**Returns:** Handle to converted data
+
+**Supported conversions:** See http://togows.dbcls.jp/convert/
+
+**Example:**
+```python
+from Bio import TogoWS
+
+# Read GenBank data
+with open("input.gb") as handle:
+    genbank_data = handle.read()
+
+# Convert to FASTA
+handle = TogoWS.convert(genbank_data, "genbank", "fasta")
+fasta_data = handle.read()
+handle.close()
+
+print(fasta_data)
+```
+
+**Note:** Biopython has built-in format conversion via `Bio.SeqIO.convert()` and `Bio.AlignIO.convert()` which may be more convenient for local files.
+
+## Common Workflows
+
+### Search and Fetch
+
+```python
+from Bio import TogoWS
+from Bio import SeqIO
+import io
+
+# Search for sequences
+for id in TogoWS.search_iter("nuccore", "bacteriorhodopsin", limit=5):
+    print(f"Fetching {id}...")
+    
+    # Fetch in FASTA format
+    handle = TogoWS.entry("nuccore", id, format="fasta")
+    
+    # Parse with SeqIO
+    record = SeqIO.read(handle, "fasta")
+    handle.close()
+    
+    print(f"  {record.id}: {len(record)} bp")
+    print(f"  {record.description}")
+```
+
+### Batch Entry Retrieval
+
+```python
+from Bio import TogoWS
+
+# Get multiple entries at once (more efficient)
+ids = ["6273291", "6273290", "6273289"]
+handle = TogoWS.entry("nucleotide", ids, format="fasta")
+
+# Parse all records
+from Bio import SeqIO
+records = SeqIO.parse(handle, "fasta")
+for record in records:
+    print(record.id, len(record))
+handle.close()
+```
+
+### Field Extraction
+
+```python
+from Bio import TogoWS
+
+# Extract just the title from PubMed records
+pubmed_ids = ["16381885", "14630660"]
+for pmid in pubmed_ids:
+    handle = TogoWS.entry("pubmed", pmid, field="title")
+    title = handle.read().strip()
+    handle.close()
+    print(f"{pmid}: {title}")
+```
+
+### Large-Scale Search
+
+```python
+from Bio import TogoWS
+
+# Count total results first
+query = "taxonomy:escherichia_coli+AND+protein_name:kinase"
+total = TogoWS.search_count("uniprot", query)
+print(f"Total results: {total}")
+
+# Process in manageable chunks
+processed = 0
+for id in TogoWS.search_iter("uniprot", query, limit=100):
+    # Process each entry
+    processed += 1
+    if processed % 10 == 0:
+        print(f"Processed {processed}/{total}...")
+```
+
+### Format Conversion
+
+```python
+from Bio import TogoWS
+
+# Fetch in one format, convert to another
+handle = TogoWS.entry("nucleotide", "NC_000913", format="genbank")
+genbank_data = handle.read()
+handle.close()
+
+# Convert GenBank to GFF
+handle = TogoWS.convert(genbank_data, "genbank", "gff")
+gff_data = handle.read()
+handle.close()
+
+print(gff_data)
+```
+
+## Supported Databases
+
+### KEGG Databases
+- compound, drug, enzyme, genes, glycan, orthology, reaction, module, pathway
+
+### NCBI Databases  
+- nuccore, nucest, nucgss, nucleotide, protein, gene, omim, homologue, snp, mesh, pubmed
+
+### DDBj Databases
+- ddbj, dad, pdb
+
+### EBI Databases
+- embl, uniprot, uniparc, uniref100, uniref90, uniref50
+
+## Notes
+
+- All functions return text handles with `.url` attribute
+- Always close handles after use (or use context managers)
+- Default search limit is 100 results per request (enforced by TogoWS)
+- Use 1-based indexing for search offsets
+- Rate limiting (3 requests/second) is automatically enforced
+- Results are cached by TogoWS for efficiency

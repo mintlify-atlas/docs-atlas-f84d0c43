@@ -1,0 +1,308 @@
+---
+title: Bio.Restriction
+description: Restriction enzyme analysis and digestion
+---
+
+The `Bio.Restriction` module provides tools for working with restriction enzymes, including finding restriction sites, performing digestion simulations, and analyzing compatibility between enzymes.
+
+## Basic Usage
+
+### Single Enzyme Analysis
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import EcoRI
+
+# Search for EcoRI sites
+seq = Seq("GAATTCGAATTCGAATTC")
+sites = EcoRI.search(seq)
+print(sites)  # [2, 8, 14]
+```
+
+**Parameters:**
+
+- `dna`: Bio.Seq.Seq or Bio.Seq.MutableSeq instance
+- `linear` (bool, optional): If False, treats sequence as circular (default: True)
+
+**Returns:** List of cutting positions (1-based, first base after cut)
+
+**Source:** `Bio/Restriction/Restriction.py:514`
+
+### Enzyme Digestion
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import EcoRI
+
+seq = Seq("GAATTCGAATTCGAATTC")
+fragments = EcoRI.catalyse(seq)
+for fragment in fragments:
+    print(fragment)
+```
+
+**Parameters:**
+
+- `dna`: Bio.Seq.Seq or Bio.Seq.MutableSeq instance
+- `linear` (bool, optional): If False, treats sequence as circular (default: True)
+
+**Returns:** Tuple of sequence fragments after digestion
+
+**Source:** `Bio/Restriction/Restriction.py:1131` (varies by enzyme class)
+
+## Restriction Batches
+
+### RestrictionBatch
+
+Work with multiple restriction enzymes simultaneously.
+
+```python
+from Bio.Restriction import RestrictionBatch, EcoRI, BamHI, PstI
+from Bio.Seq import Seq
+
+# Create batch
+batch = RestrictionBatch([EcoRI, BamHI, PstI])
+
+# Or use addition
+batch = EcoRI + BamHI + PstI
+
+# Search with batch
+seq = Seq("GAATTCGGATCCCTGCAG")
+results = batch.search(seq)
+for enzyme, sites in results.items():
+    print(f"{enzyme}: {sites}")
+```
+
+### Analysis Class
+
+Comprehensive restriction analysis.
+
+```python
+from Bio.Restriction import Analysis, AllEnzymes
+from Bio.Seq import Seq
+
+seq = Seq("GAATTCGGATCCCTGCAGATCGAT")
+analysis = Analysis(AllEnzymes, seq)
+
+# Print all results
+analysis.print_that()
+
+# Get cutters
+analysis.with_sites()  # Enzymes that cut
+analysis.without_site()  # Enzymes that don't cut
+analysis.with_N_sites(1)  # Enzymes with exactly N sites
+
+# Get by overhang type
+analysis.blunt()  # Blunt cutters
+analysis.five_prime()  # 5' overhang cutters
+analysis.three_prime()  # 3' overhang cutters
+```
+
+**Source:** `Bio/Restriction/Restriction.py`
+
+## Predefined Enzyme Collections
+
+```python
+from Bio.Restriction import AllEnzymes, CommOnly, NonComm
+
+# All enzymes in REBASE
+print(len(AllEnzymes))
+
+# Commercially available enzymes
+print(len(CommOnly))
+
+# Non-commercial enzymes
+print(len(NonComm))
+```
+
+## Enzyme Properties
+
+### Enzyme Information
+
+```python
+from Bio.Restriction import EcoRI
+
+print(EcoRI.site)  # Recognition site: 'GAATTC'
+print(EcoRI.size)  # Size of recognition site: 6
+print(len(EcoRI))  # Same as size: 6
+print(EcoRI.ovhg)  # Overhang length: 4
+print(EcoRI.ovhgseq)  # Overhang sequence: 'AATT'
+print(EcoRI.frequency())  # Theoretical frequency: 4096
+print(EcoRI.charac)  # Characteristics tuple
+print(EcoRI.elucidate())  # Visualization: 'G^AATT_C'
+```
+
+### Overhang Type
+
+```python
+from Bio.Restriction import EcoRI, EcoRV, PstI
+
+# Check overhang type
+print(EcoRI.is_5overhang())  # True (5' overhang)
+print(EcoRI.is_3overhang())  # False
+print(EcoRI.is_blunt())      # False
+
+print(EcoRV.is_blunt())      # True (blunt cutter)
+
+print(PstI.is_3overhang())   # True (3' overhang)
+print(PstI.overhang())       # "3' overhang"
+```
+
+## Isoschizomers
+
+Enzymes that recognize the same site.
+
+### Equischizomers
+
+Same site, same cut position.
+
+```python
+from Bio.Restriction import SacI, SstI
+
+print(SacI.is_equischizomer(SstI))  # True
+print(SacI.site == SstI.site)  # True: 'GAGCTC'
+print(SacI.charac == SstI.charac)  # True
+
+# Get all equischizomers
+equis = SacI.equischizomers()
+for enzyme in equis:
+    print(enzyme)
+```
+
+### Neoschizomers
+
+Same site, different cut position.
+
+```python
+from Bio.Restriction import SmaI, XmaI
+
+print(SmaI.is_neoschizomer(XmaI))  # True
+print(SmaI.site == XmaI.site)  # True: 'CCCGGG'
+print(SmaI.charac == XmaI.charac)  # False (different cut)
+
+print(SmaI.elucidate())  # 'CCC^GGG' (blunt)
+print(XmaI.elucidate())  # 'C^CCGG_G' (5' overhang)
+
+# Get all neoschizomers
+neos = SmaI.neoschizomers()
+for enzyme in neos:
+    print(enzyme)
+```
+
+## Compatible Ends
+
+Check if enzymes produce compatible sticky ends.
+
+```python
+from Bio.Restriction import XhoI, SalI, BamHI
+
+# Compatible overhangs (can ligate)
+print(XhoI % SalI)  # True
+print(XhoI.ovhgseq)  # 'TCGA'
+print(SalI.ovhgseq)  # 'TCGA'
+
+# Incompatible overhangs
+print(XhoI % BamHI)  # False
+print(BamHI.ovhgseq)  # 'GATC'
+
+# Get all compatible enzymes
+compatible = XhoI.compatible_end()
+for enzyme in compatible:
+    print(enzyme)
+```
+
+## FormattedSeq
+
+Prepare sequences for restriction analysis.
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import FormattedSeq, EcoRI
+
+# Create formatted sequence
+seq = Seq("GAATTC")
+fseq = FormattedSeq(seq, linear=True)
+
+# Can also make circular
+fseq.circularise()
+print(fseq.is_linear())  # False
+
+# Search with formatted sequence
+sites = EcoRI.search(fseq)
+```
+
+**Source:** `Bio/Restriction/Restriction.py:130`
+
+## Operators
+
+Convenient operator overloads.
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import EcoRI, BamHI
+
+seq = Seq("GAATTC")
+
+# Search using division
+sites = EcoRI / seq
+sites = seq / EcoRI  # Same result
+
+# Catalyse using floor division
+frags = EcoRI // seq
+frags = seq // EcoRI  # Same result
+
+# Combine enzymes with addition
+batch = EcoRI + BamHI
+
+# Compare enzyme lengths
+print(EcoRI < BamHI)  # Compare by recognition site length
+```
+
+**Source:** `Bio/Restriction/Restriction.py:278-333`
+
+## Example
+
+```python
+from Bio.Seq import Seq
+from Bio.Restriction import *
+
+# Define sequence
+seq = Seq("GAATTCGGATCCCTGCAGGAATTCGGATCC")
+
+# Single enzyme analysis
+print("EcoRI sites:", EcoRI.search(seq))
+print("BamHI sites:", BamHI.search(seq))
+
+# Digest with enzyme
+fragments = EcoRI.catalyse(seq)
+print(f"\nEcoRI digestion produces {len(fragments)} fragments:")
+for i, fragment in enumerate(fragments, 1):
+    print(f"  Fragment {i}: {fragment} ({len(fragment)} bp)")
+
+# Multiple enzyme analysis
+batch = EcoRI + BamHI + PstI
+results = batch.search(seq)
+print("\nMulti-enzyme analysis:")
+for enzyme, sites in results.items():
+    if sites:
+        print(f"{enzyme}: {sites}")
+
+# Comprehensive analysis
+analysis = Analysis(CommOnly, seq)
+print(f"\nTotal commercial enzymes that cut: {len(analysis.with_sites())}")
+print(f"Blunt cutters: {len(analysis.blunt())}")
+print(f"5' overhang cutters: {len(analysis.five_prime())}")
+print(f"Single cutters: {len(analysis.with_N_sites(1))}")
+
+# Check enzyme properties
+print(f"\nEcoRI properties:")
+print(f"  Site: {EcoRI.site}")
+print(f"  Elucidate: {EcoRI.elucidate()}")
+print(f"  Overhang: {EcoRI.overhang()}")
+print(f"  Overhang sequence: {EcoRI.ovhgseq}")
+
+# Check compatibility
+if XhoI % SalI:
+    print(f"\nXhoI and SalI produce compatible ends:")
+    print(f"  XhoI: {XhoI.ovhgseq}")
+    print(f"  SalI: {SalI.ovhgseq}")
+```

@@ -1,0 +1,387 @@
+---
+title: Bio.Seq
+description: API reference for the Bio.Seq module providing sequence objects
+---
+
+# Bio.Seq
+
+Provide objects to represent biological sequences.
+
+## Overview
+
+The `Bio.Seq` module provides the `Seq` and `MutableSeq` classes for representing biological sequences (DNA, RNA, or protein). These classes provide a rich set of methods for sequence manipulation and analysis.
+
+## Classes
+
+### Seq
+
+Immutable sequence object for biological sequences.
+
+```python
+from Bio.Seq import Seq
+
+seq = Seq("ATGGTGTGTGT")
+print(seq)
+# Output: Seq('ATGGTGTGTGT')
+```
+
+#### Constructor
+
+```python
+Seq(data)
+```
+
+<ParamField path="data" type="str | bytes">
+  The sequence data as a string or bytes object.
+</ParamField>
+
+#### Methods
+
+##### count()
+
+Return a non-overlapping count of subsequence occurrences.
+
+```python
+count(sub, start=None, end=None)
+```
+
+<ParamField path="sub" type="str | Seq">
+  The substring to search for.
+</ParamField>
+
+<ParamField path="start" type="int" optional>
+  Optional start position for the search.
+</ParamField>
+
+<ParamField path="end" type="int" optional>
+  Optional end position for the search.
+</ParamField>
+
+**Returns:** `int` - Number of non-overlapping occurrences.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+
+my_seq = Seq("AAAATGA")
+print(my_seq.count("A"))  # 5
+print(my_seq.count("ATG"))  # 1
+```
+
+##### count_overlap()
+
+Return an overlapping count of subsequence occurrences.
+
+```python
+count_overlap(sub, start=None, end=None)
+```
+
+<ParamField path="sub" type="str | Seq">
+  The substring to search for.
+</ParamField>
+
+<ParamField path="start" type="int" optional>
+  Optional start position for the search.
+</ParamField>
+
+<ParamField path="end" type="int" optional>
+  Optional end position for the search.
+</ParamField>
+
+**Returns:** `int` - Number of overlapping occurrences.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+
+print(Seq("AAAA").count_overlap("AA"))  # 3
+print(Seq("ATATATATA").count_overlap("ATA"))  # 4
+```
+
+##### complement()
+
+Return the complement sequence.
+
+```python
+complement()
+```
+
+**Returns:** `Seq` - The complement sequence.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+
+seq = Seq("ATGC")
+print(seq.complement())  # Seq('TACG')
+```
+
+##### reverse_complement()
+
+Return the reverse complement sequence.
+
+```python
+reverse_complement()
+```
+
+**Returns:** `Seq` - The reverse complement sequence.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+
+seq = Seq("ATGC")
+print(seq.reverse_complement())  # Seq('GCAT')
+```
+
+##### transcribe()
+
+Return the RNA sequence from a DNA sequence by replacing T with U.
+
+```python
+transcribe()
+```
+
+**Returns:** `Seq` - The RNA sequence.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+
+seq = Seq("ATGC")
+print(seq.transcribe())  # Seq('AUGC')
+```
+
+##### back_transcribe()
+
+Return the DNA sequence from an RNA sequence by replacing U with T.
+
+```python
+back_transcribe()
+```
+
+**Returns:** `Seq` - The DNA sequence.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+
+seq = Seq("AUGC")
+print(seq.back_transcribe())  # Seq('ATGC')
+```
+
+##### translate()
+
+Translate a nucleotide sequence into a protein sequence.
+
+```python
+translate(table="Standard", stop_symbol="*", to_stop=False, cds=False, gap=None)
+```
+
+<ParamField path="table" type="str | int" default="Standard">
+  Which codon table to use. Can be a name (string) or NCBI identifier (integer).
+</ParamField>
+
+<ParamField path="stop_symbol" type="str" default="*">
+  Symbol to use for stop codons.
+</ParamField>
+
+<ParamField path="to_stop" type="bool" default="False">
+  If True, translation stops at the first stop codon.
+</ParamField>
+
+<ParamField path="cds" type="bool" default="False">
+  If True, performs checks for valid CDS sequences.
+</ParamField>
+
+<ParamField path="gap" type="str" optional>
+  Character to use for gaps in the sequence.
+</ParamField>
+
+**Returns:** `Seq` - The translated protein sequence.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+
+seq = Seq("ATGGCCATTGTAATGGGCCGC")
+print(seq.translate())  # Seq('MAIVMGR')
+```
+
+##### find()
+
+Find the first occurrence of a subsequence.
+
+```python
+find(sub, start=None, end=None)
+```
+
+<ParamField path="sub" type="str | Seq">
+  The substring to search for.
+</ParamField>
+
+<ParamField path="start" type="int" optional>
+  Optional start position for the search.
+</ParamField>
+
+<ParamField path="end" type="int" optional>
+  Optional end position for the search.
+</ParamField>
+
+**Returns:** `int` - Index of first occurrence, or -1 if not found.
+
+##### upper()
+
+Return the sequence in uppercase.
+
+```python
+upper(inplace=False)
+```
+
+<ParamField path="inplace" type="bool" default="False">
+  If True, modify the sequence in-place (only for MutableSeq).
+</ParamField>
+
+**Returns:** `Seq` - The uppercase sequence.
+
+##### lower()
+
+Return the sequence in lowercase.
+
+```python
+lower(inplace=False)
+```
+
+<ParamField path="inplace" type="bool" default="False">
+  If True, modify the sequence in-place (only for MutableSeq).
+</ParamField>
+
+**Returns:** `Seq` - The lowercase sequence.
+
+### MutableSeq
+
+Mutable sequence object that can be edited.
+
+```python
+from Bio.Seq import MutableSeq
+
+seq = MutableSeq("ATGC")
+seq[0] = "C"
+print(seq)  # MutableSeq('CTGC')
+```
+
+#### Constructor
+
+```python
+MutableSeq(data)
+```
+
+<ParamField path="data" type="str | bytes">
+  The sequence data as a string or bytes object.
+</ParamField>
+
+#### Methods
+
+MutableSeq supports all the same methods as Seq, plus additional methods for in-place modification:
+
+##### append()
+
+Append a character to the end of the sequence.
+
+```python
+append(c)
+```
+
+<ParamField path="c" type="str">
+  Single character to append.
+</ParamField>
+
+##### insert()
+
+Insert a character at a specific position.
+
+```python
+insert(i, c)
+```
+
+<ParamField path="i" type="int">
+  Position at which to insert.
+</ParamField>
+
+<ParamField path="c" type="str">
+  Single character to insert.
+</ParamField>
+
+##### pop()
+
+Remove and return a character at a specific position.
+
+```python
+pop(i=-1)
+```
+
+<ParamField path="i" type="int" default="-1">
+  Position of character to remove (default is last character).
+</ParamField>
+
+**Returns:** `str` - The removed character.
+
+##### remove()
+
+Remove the first occurrence of a character.
+
+```python
+remove(item)
+```
+
+<ParamField path="item" type="str">
+  Character to remove.
+</ParamField>
+
+##### reverse()
+
+Reverse the sequence in-place.
+
+```python
+reverse()
+```
+
+##### extend()
+
+Extend the sequence by appending elements from another sequence.
+
+```python
+extend(other)
+```
+
+<ParamField path="other" type="str | Seq | MutableSeq">
+  Sequence to append.
+</ParamField>
+
+## Functions
+
+### reverse_complement()
+
+Return the reverse complement of a sequence.
+
+```python
+reverse_complement(seq)
+```
+
+<ParamField path="seq" type="str | Seq | MutableSeq">
+  The sequence to reverse complement.
+</ParamField>
+
+**Returns:** The reverse complement sequence (same type as input).
+
+## See Also
+
+- [Bio.SeqRecord](/api/seqrecord) - Sequence records with annotations
+- [Bio.SeqIO](/api/seqio) - Reading and writing sequence files

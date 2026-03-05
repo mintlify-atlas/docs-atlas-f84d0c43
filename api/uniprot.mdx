@@ -1,0 +1,227 @@
+---
+title: Bio.UniProt
+description: Access UniProt database and parse GOA (Gene Ontology Annotation) files
+---
+
+## Overview
+
+The `Bio.UniProt` module provides code for dealing with various UniProt file formats and interacting with the UniProt database using their REST API.
+
+**UniProt website:** https://www.uniprot.org/
+
+**API documentation:** https://www.uniprot.org/help/api_queries
+
+## Database Search
+
+### search()
+
+```python
+search(query, fields=None, batch_size=500)
+```
+
+Search the UniProt database using the REST API.
+
+Returns an iterable object that fetches results in batches, allowing efficient iteration over large result sets.
+
+**Parameters:**
+- `query` (str): Search query string using UniProt query syntax
+- `fields` (list[str], optional): List of columns to retrieve. If None, all fields are returned
+- `batch_size` (int): Number of results to retrieve per batch (default: 500)
+
+**Returns:** `_UniProtSearchResults` object (iterable, indexable, and has `len()`)
+
+**Query Syntax Resources:**
+- Query syntax: https://www.uniprot.org/help/text-search
+- Query fields: https://www.uniprot.org/help/query-fields
+
+**Example - Basic search:**
+```python
+from Bio import UniProt
+
+# Search for reviewed human proteins related to insulin
+results = UniProt.search("(organism_id:9606) AND (reviewed:true) AND (insulin)")
+
+# Get total number of results
+print(f"Found {len(results)} results")
+
+# Iterate over first 10 results
+for entry in results[:10]:
+    print(entry["primaryAccession"], entry["uniProtkbId"])
+```
+
+**Example - Specific fields:**
+```python
+from Bio import UniProt
+
+# Request only specific fields
+results = UniProt.search(
+    query="(organism_id:2697049) AND (reviewed:true)",
+    fields=["accession", "id", "gene_names", "organism_name", "length"]
+)
+
+for entry in results[:5]:
+    print(entry["primaryAccession"], entry.get("genes", []))
+```
+
+**Example - Using slicing:**
+```python
+from Bio import UniProt
+
+results = UniProt.search("kinase AND reviewed:true")
+
+# Get specific result by index
+first_result = results[0]
+
+# Get a slice of results
+first_ten = results[:10]
+
+# Get results 100-110
+middle_results = results[100:110]
+```
+
+**Example - Organism-specific search:**
+```python
+from Bio import UniProt
+
+# Search for E. coli proteins with specific gene name
+results = UniProt.search(
+    "(organism_id:83333) AND (gene:lacZ)",
+    fields=["accession", "id", "protein_name", "gene_names"]
+)
+
+for entry in results:
+    print(f"{entry['primaryAccession']}: {entry['proteinDescription']['recommendedName']['fullName']['value']}")
+```
+
+### Search Result Object
+
+The `_UniProtSearchResults` object returned by `search()` supports:
+
+**Length:**
+```python
+results = UniProt.search(query)
+total = len(results)  # Total number of results
+```
+
+**Iteration:**
+```python
+for entry in results:
+    # Process each entry
+    print(entry["primaryAccession"])
+```
+
+**Indexing:**
+```python
+# Single item
+first = results[0]
+last = results[-1]
+
+# Slicing
+first_ten = results[:10]
+page = results[100:200]
+```
+
+**Properties:**
+- Results are fetched lazily in batches as needed
+- Fetched results are cached automatically
+- Each result is a dictionary with entry data
+
+## Common Query Fields
+
+Some commonly used fields in UniProt queries:
+
+- `organism_id`: NCBI taxonomy ID (e.g., `9606` for human)
+- `reviewed`: Boolean, `true` for Swiss-Prot, `false` for TrEMBL
+- `gene`: Gene name
+- `protein_name`: Protein name
+- `ec`: Enzyme Commission number
+- `keyword`: UniProt keyword
+- `length`: Sequence length (with range operators)
+- `mass`: Molecular mass
+- `taxonomy_id`: Taxonomy identifier
+
+## Common Return Fields
+
+Some commonly requested return fields:
+
+- `accession`: Primary accession number
+- `id`: Entry name/ID
+- `gene_names`: Gene names
+- `gene_primary`: Primary gene name
+- `protein_name`: Protein name
+- `organism_name`: Organism name
+- `organism_id`: Organism taxonomy ID
+- `length`: Sequence length
+- `sequence`: Amino acid sequence
+- `cc_function`: Function annotation
+- `cc_subcellular_location`: Subcellular location
+- `go`: Gene Ontology terms
+- `xref_pdb`: PDB cross-references
+- `xref_refseq`: RefSeq cross-references
+
+For complete lists, see: https://www.uniprot.org/help/return_fields
+
+## Query Operators
+
+- `AND`, `OR`, `NOT`: Boolean operators
+- `field:[min TO max]`: Range queries
+- `"exact phrase"`: Exact match
+- `field:*`: Wildcard
+
+**Example:**
+```python
+# Proteins between 100-200 amino acids in human
+query = "(organism_id:9606) AND (length:[100 TO 200])"
+
+# Membrane proteins excluding predicted
+query = "(keyword:Membrane) AND (reviewed:true) NOT (keyword:Predicted)"
+
+# Gene name starting with TNF
+query = "gene:TNF*"
+```
+
+## GOA (Gene Ontology Annotation)
+
+The `Bio.UniProt.GOA` module provides parsers for UniProt-GOA files in various formats (GAF, GPA, GPI).
+
+See the Bio.UniProt.GOA documentation for details on parsing Gene Ontology Annotation files.
+
+## Related Modules
+
+### Bio.SwissProt
+
+For parsing Swiss-Prot entries in the legacy plain text format:
+```python
+from Bio import SwissProt
+
+with open("uniprot_record.txt") as handle:
+    record = SwissProt.read(handle)
+```
+
+### Bio.SeqIO
+
+For parsing UniProt XML format:
+```python
+from Bio import SeqIO
+
+for record in SeqIO.parse("uniprot.xml", "uniprot-xml"):
+    print(record.id, record.description)
+```
+
+For downloading sequences:
+```python
+from Bio import SeqIO, Entrez
+
+Entrez.email = "your.email@example.org"
+handle = Entrez.efetch(db="protein", id="P12345", rettype="fasta", retmode="text")
+record = SeqIO.read(handle, "fasta")
+handle.close()
+```
+
+## Notes
+
+- The search results are returned as JSON by the API and parsed into Python dictionaries
+- Large result sets are fetched efficiently in batches
+- Results are cached after fetching, so repeated access doesn't require additional API calls
+- No API key is required for UniProt REST API
+- Be considerate with API usage and avoid excessive requests

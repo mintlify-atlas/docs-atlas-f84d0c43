@@ -1,0 +1,283 @@
+---
+title: SeqRecords
+description: SeqRecord objects combine sequences with annotations and metadata
+---
+
+The `SeqRecord` class is Biopython's container for sequences along with associated annotation and metadata. It's the standard format used throughout the Bio.SeqIO module for reading and writing sequence files.
+
+## Creating SeqRecords
+
+### From a Seq Object
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+simple_seq = Seq("GATC")
+record = SeqRecord(simple_seq)
+
+# Add identifiers and description
+record.id = "AC12345"
+record.name = "MyGene"
+record.description = "Example sequence"
+```
+
+### Using Bio.SeqIO
+
+Most commonly, you'll read SeqRecords from files:
+
+```python
+from Bio import SeqIO
+
+# Read a single record
+record = SeqIO.read("sequence.fasta", "fasta")
+
+# Iterate over multiple records
+for record in SeqIO.parse("sequences.fasta", "fasta"):
+    print(record.id, len(record))
+```
+
+## SeqRecord Attributes
+
+### Core Attributes
+
+```python
+record.seq          # The sequence itself (Seq object)
+record.id           # Primary identifier (string)
+record.name         # Common name/id (string)
+record.description  # Human-readable description (string)
+record.dbxrefs      # List of database cross-references
+record.features     # List of SeqFeature objects
+record.annotations  # Dictionary of additional information
+record.letter_annotations  # Per-letter annotation dictionary
+```
+
+### Example from GenBank
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("NC_005816.gb", "genbank")
+
+print(record.id)          # NC_005816.1
+print(record.name)        # NC_005816
+print(record.description) # Yersinia pestis biovar...
+print(len(record))        # 9609
+print(len(record.features))  # 41
+```
+
+## Annotations
+
+### Adding Annotations
+
+The `annotations` dictionary stores miscellaneous information:
+
+```python
+record.annotations["evidence"] = "Computational prediction"
+record.annotations["source"] = "E. coli"
+record.annotations["topology"] = "circular"
+
+print(record.annotations["evidence"])
+# 'Computational prediction'
+```
+
+### Per-Letter Annotations
+
+Store information for each position (e.g., quality scores):
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+seq = Seq("GATC")
+record = SeqRecord(seq, id="test")
+
+# Must match sequence length
+record.letter_annotations["phred_quality"] = [40, 40, 38, 30]
+print(record.letter_annotations["phred_quality"])
+# [40, 40, 38, 30]
+```
+
+## Features
+
+SeqRecords can contain SeqFeature objects describing regions:
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("NC_005816.gb", "genbank")
+
+# Iterate over features
+for feature in record.features:
+    if feature.type == "CDS":
+        print(feature.location)
+        print(feature.qualifiers.get("product"))
+
+# Check if position is in a feature
+my_snp = 4350
+for feature in record.features:
+    if my_snp in feature:
+        print(f"{feature.type} at {feature.location}")
+```
+
+## Slicing SeqRecords
+
+Slicing preserves annotations and adjusts feature locations:
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("NC_005816.gb", "genbank")
+print(len(record))  # 9609
+print(len(record.features))  # 41
+
+# Take a slice
+sub_record = record[4300:4800]
+print(len(sub_record))  # 500
+print(len(sub_record.features))  # 2 (only features within range)
+
+# Feature locations are adjusted
+for feature in sub_record.features:
+    print(feature.location)  # Coordinates relative to sub_record
+```
+
+### Letter Annotations are Sliced
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("example.fastq", "fastq")
+print(len(record))  # 25
+print(record.letter_annotations["phred_quality"][:5])
+# [26, 26, 18, 26, 26]
+
+left = record[:20]
+print(len(left))  # 20
+print(left.letter_annotations["phred_quality"][:5])
+# [26, 26, 18, 26, 26]
+```
+
+## Adding SeqRecords
+
+Combine records by adding them:
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("example.fastq", "fastq")
+
+# Remove a base by adding slices
+edited = record[:20] + record[21:]
+print(len(edited))  # 24
+print(edited.letter_annotations["phred_quality"][:5])
+# [26, 26, 18, 26, 26]
+```
+
+### Circular Genome Example
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("NC_005816.gb", "genbank")
+
+# Shift the origin
+shifted = record[2000:] + record[:2000]
+print(len(shifted))  # 9609 (same length)
+
+# Features are preserved with adjusted locations
+print(len(shifted.features))  # 40 (source feature lost)
+```
+
+## Reverse Complement
+
+Reverse complement a record while preserving annotation:
+
+```python
+from Bio import SeqIO
+
+rec = SeqIO.read("NC_005816.gb", "genbank")
+print(rec.id, len(rec), len(rec.features))
+# NC_005816.1 9609 41
+
+# Reverse complement with new ID
+rc = rec.reverse_complement(id="REVERSED")
+print(rc.id, len(rc), len(rc.features))
+# REVERSED 9609 41
+
+# Features and locations are adjusted automatically
+```
+
+### Control What's Copied
+
+```python
+# Keep original annotations
+rc = rec.reverse_complement(
+    id=True,           # Keep original ID
+    name=True,         # Keep original name
+    description=True,  # Keep original description
+    features=True,     # Keep features (default)
+    annotations=True,  # Keep annotations
+    letter_annotations=True,  # Keep letter annotations (default)
+    dbxrefs=True      # Keep database references
+)
+```
+
+## Formatting Output
+
+Convert SeqRecords to string format:
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+seq = Seq("MMYQQGCFAGGTVLRLAKDLAENNRGARVLVVCSEITAVTFRGPSETHLDSMVGQALFGD")
+record = SeqRecord(
+    seq,
+    id="gi|14150838|gb|AAK54648.1|AF376133_1",
+    description="chalcone synthase [Cucumis sativus]"
+)
+
+# Format as FASTA
+print(record.format("fasta"))
+# >gi|14150838|gb|AAK54648.1|AF376133_1 chalcone synthase...
+# MMYQQGCFAGGTVLRLAKDLAENNRGARVLVVCSEITAVTFRGPSETHLDSMVGQALFGD
+
+# Format as GenBank
+print(record.format("genbank"))
+```
+
+## Comparison
+
+SeqRecord comparison is intentionally not implemented:
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+record1 = SeqRecord(Seq("ACGT"), id="test")
+record2 = SeqRecord(Seq("ACGT"), id="test")
+
+# This raises NotImplementedError
+try:
+    record1 == record2
+except NotImplementedError:
+    print("Compare attributes explicitly")
+
+# Compare specific attributes
+print(record1.id == record2.id)  # True
+print(record1.seq == record2.seq)  # True
+```
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Sequences" icon="dna" href="/core/sequences">
+    Working with Seq objects
+  </Card>
+  <Card title="SeqFeatures" icon="location-dot" href="/core/seq-features">
+    Feature locations on sequences
+  </Card>
+  <Card title="Reading Files" icon="file-arrow-down" href="/seqio/reading-writing">
+    Reading sequence files
+  </Card>
+</CardGroup>

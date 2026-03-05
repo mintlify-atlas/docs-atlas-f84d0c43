@@ -1,0 +1,424 @@
+---
+title: Bio.SeqFeature
+description: API reference for the Bio.SeqFeature module for representing sequence features
+---
+
+# Bio.SeqFeature
+
+Represent a Sequence Feature holding info about a part of a sequence.
+
+## Overview
+
+The `Bio.SeqFeature` module provides classes for representing features on a sequence, such as genes, CDS regions, regulatory elements, and more. Features are heavily modeled after the feature tables found in GenBank and EMBL files.
+
+## Classes
+
+### SeqFeature
+
+Represent a feature on a sequence.
+
+```python
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+
+feature = SeqFeature(
+    SimpleLocation(5, 10, strand=1),
+    type="CDS",
+    qualifiers={"gene": ["exampleGene"]}
+)
+```
+
+#### Constructor
+
+```python
+SeqFeature(
+    location=None,
+    type="",
+    id="<unknown id>",
+    qualifiers=None
+)
+```
+
+<ParamField path="location" type="SimpleLocation | CompoundLocation" optional>
+  The location of the feature on the sequence.
+</ParamField>
+
+<ParamField path="type" type="str" default="">
+  The type of feature (e.g., "CDS", "gene", "promoter").
+</ParamField>
+
+<ParamField path="id" type="str" default="<unknown id>">
+  Identifier for the feature.
+</ParamField>
+
+<ParamField path="qualifiers" type="dict" optional>
+  Dictionary of feature qualifiers (key-value pairs).
+</ParamField>
+
+#### Attributes
+
+##### location
+
+```python
+location: SimpleLocation | CompoundLocation | None
+```
+
+The location of the feature on the sequence.
+
+##### type
+
+```python
+type: str
+```
+
+The specified type of the feature (e.g., "CDS", "exon", "repeat").
+
+##### id
+
+```python
+id: str
+```
+
+String identifier for the feature.
+
+##### qualifiers
+
+```python
+qualifiers: dict
+```
+
+Dictionary of qualifiers with qualifier names as keys and values as lists.
+
+#### Methods
+
+##### extract()
+
+Extract the feature's sequence from the parent sequence.
+
+```python
+extract(parent_sequence, references=None)
+```
+
+<ParamField path="parent_sequence" type="Seq | str" required>
+  The parent sequence to extract from.
+</ParamField>
+
+<ParamField path="references" type="dict" optional>
+  Dictionary of reference sequences if the feature refers to other records.
+</ParamField>
+
+**Returns:** `Seq` - The extracted sequence.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+
+seq = Seq("MKQHKAMIVALIVICITAVVAAL")
+feature = SeqFeature(SimpleLocation(8, 15), type="domain")
+print(feature.extract(seq))  # Seq('VALIVIC')
+```
+
+##### translate()
+
+Translate the feature's sequence.
+
+```python
+translate(
+    parent_sequence,
+    table="Standard",
+    start_offset=None,
+    stop_symbol="*",
+    to_stop=False,
+    cds=None,
+    gap=None
+)
+```
+
+<ParamField path="parent_sequence" type="Seq" required>
+  The parent DNA or RNA sequence.
+</ParamField>
+
+<ParamField path="table" type="str | int" default="Standard">
+  Codon table to use. Overridden by transl_table qualifier if present.
+</ParamField>
+
+<ParamField path="start_offset" type="int" optional>
+  Offset for the first complete codon (0, 1, or 2). Overridden by codon_start qualifier.
+</ParamField>
+
+<ParamField path="stop_symbol" type="str" default="*">
+  Symbol to use for stop codons.
+</ParamField>
+
+<ParamField path="to_stop" type="bool" default="False">
+  If True, translation stops at the first stop codon.
+</ParamField>
+
+<ParamField path="cds" type="bool" optional>
+  If True, performs CDS checks. Defaults to True if feature type is "CDS".
+</ParamField>
+
+<ParamField path="gap" type="str" optional>
+  Character representing gaps.
+</ParamField>
+
+**Returns:** `Seq` - The translated protein sequence.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+
+seq = Seq("GGTTACACTTACCGATAATGTCTCTGATGA")
+feature = SeqFeature(SimpleLocation(0, 30), type="CDS")
+feature.qualifiers['transl_table'] = [11]
+print(feature.translate(seq, cds=False))  # Seq('GYTYR*CL**')
+```
+
+### SimpleLocation
+
+Specify the location of a feature along a sequence.
+
+```python
+from Bio.SeqFeature import SimpleLocation
+
+loc = SimpleLocation(122, 150, strand=1)
+print(loc)  # [122:150](+)
+```
+
+#### Constructor
+
+```python
+SimpleLocation(start, end, strand=None, ref=None, ref_db=None)
+```
+
+<ParamField path="start" type="int | Position" required>
+  Start position (0-based, inclusive).
+</ParamField>
+
+<ParamField path="end" type="int | Position" required>
+  End position (0-based, exclusive).
+</ParamField>
+
+<ParamField path="strand" type="int" optional>
+  Strand: +1 (forward), -1 (reverse), 0 (unknown), or None (not applicable).
+</ParamField>
+
+<ParamField path="ref" type="str" optional>
+  Reference sequence identifier if feature is on another sequence.
+</ParamField>
+
+<ParamField path="ref_db" type="str" optional>
+  Reference database name.
+</ParamField>
+
+#### Properties
+
+##### start
+
+```python
+start: int | Position
+```
+
+Start position (leftmost/minimum coordinate).
+
+##### end
+
+```python
+end: int | Position
+```
+
+End position (rightmost/maximum coordinate).
+
+##### strand
+
+```python
+strand: int | None
+```
+
+Strand of the location.
+
+#### Methods
+
+##### extract()
+
+Extract sequence from parent using this location.
+
+```python
+extract(parent_sequence, references=None)
+```
+
+**Returns:** `Seq` - The extracted sequence (reverse complemented if strand is -1).
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqFeature import SimpleLocation
+
+seq = Seq("MKQHKAMIVALIVICITAVVAAL")
+loc = SimpleLocation(8, 15)
+print(loc.extract(seq))  # Seq('VALIVIC')
+```
+
+### CompoundLocation
+
+Handle joins and other multi-part feature locations.
+
+```python
+from Bio.SeqFeature import SimpleLocation, CompoundLocation
+
+f1 = SimpleLocation(10, 40, strand=1)
+f2 = SimpleLocation(50, 59, strand=1)
+join = CompoundLocation([f1, f2], operator="join")
+print(join)  # join{[10:40](+), [50:59](+)}
+print(len(join))  # 39
+```
+
+#### Constructor
+
+```python
+CompoundLocation(parts, operator="join")
+```
+
+<ParamField path="parts" type="list[SimpleLocation]" required>
+  List of SimpleLocation objects that make up the compound location.
+</ParamField>
+
+<ParamField path="operator" type="str" default="join">
+  The operator describing how parts are combined ("join", "order", or "bond").
+</ParamField>
+
+#### Properties
+
+##### parts
+
+```python
+parts: list[SimpleLocation]
+```
+
+List of SimpleLocation objects.
+
+##### operator
+
+```python
+operator: str
+```
+
+The operator ("join", "order", or "bond").
+
+##### strand
+
+```python
+strand: int | None
+```
+
+Overall strand (None if parts have mixed strands).
+
+### Position Classes
+
+Position objects represent potentially fuzzy or uncertain positions:
+
+#### ExactPosition
+
+An exact position.
+
+```python
+from Bio.SeqFeature import ExactPosition
+
+pos = ExactPosition(10)
+print(pos)  # 10
+```
+
+#### BeforePosition
+
+Position before a given value (e.g., `<10`).
+
+```python
+from Bio.SeqFeature import BeforePosition
+
+pos = BeforePosition(10)
+print(pos)  # <10
+```
+
+#### AfterPosition
+
+Position after a given value (e.g., `>10`).
+
+```python
+from Bio.SeqFeature import AfterPosition
+
+pos = AfterPosition(10)
+print(pos)  # >10
+```
+
+#### WithinPosition
+
+Position within a range.
+
+```python
+from Bio.SeqFeature import WithinPosition
+
+pos = WithinPosition(10, left=8, right=12)
+```
+
+#### BetweenPosition
+
+Position between two values (zero-length).
+
+```python
+from Bio.SeqFeature import BetweenPosition
+
+pos = BetweenPosition(10, left=10, right=11)
+```
+
+### Reference
+
+Represent a generic reference object for literature citations.
+
+```python
+from Bio.SeqFeature import Reference
+
+ref = Reference()
+ref.authors = "Smith, J."
+ref.title = "Example paper"
+ref.journal = "Journal of Examples"
+ref.pubmed_id = "12345678"
+```
+
+#### Attributes
+
+- `location` - List of locations the reference applies to
+- `authors` - Author string or list
+- `title` - Title of the reference
+- `journal` - Journal name
+- `medline_id` - Medline reference ID
+- `pubmed_id` - PubMed reference ID
+- `comment` - Any comments about the reference
+
+## Parsing Locations
+
+The `Location.fromstring()` static method can parse location strings from GenBank/EMBL files:
+
+```python
+from Bio.SeqFeature import Location
+
+# Simple location
+loc = Location.fromstring("123..456", length=1000)
+print(loc)  # [122:456](+)
+
+# Complement location
+loc = Location.fromstring("complement(<123..>456)", length=1000)
+print(loc)  # [<122:>456](-)
+
+# Join location
+loc = Location.fromstring("join(123..150,200..250)", length=1000)
+print(loc)  # join{[122:150](+), [199:250](+)}
+```
+
+## See Also
+
+- [Bio.SeqRecord](/api/seqrecord) - Sequence records that contain features
+- [Bio.Seq](/api/seq) - Sequence objects

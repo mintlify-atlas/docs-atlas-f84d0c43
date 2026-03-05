@@ -1,0 +1,401 @@
+---
+title: Bio.Phylo
+description: API reference for the Bio.Phylo module for working with phylogenetic trees
+---
+
+## Overview
+
+The `Bio.Phylo` module provides classes and functions for working with phylogenetic trees in various formats.
+
+## I/O Functions
+
+### parse()
+
+```python
+Bio.Phylo.parse(file, format, **kwargs)
+```
+
+Parse a file iteratively, and yield each of the trees it contains.
+
+**Parameters:**
+- `file` (str or file handle): File path or file handle to parse
+- `format` (str): Tree file format ("newick", "nexus", "phyloxml", "nexml", "cdao")
+- `**kwargs`: Additional format-specific arguments
+
+**Returns:**
+- Iterator yielding Tree objects
+
+**Example:**
+```python
+import Bio.Phylo
+trees = Bio.Phylo.parse('trees.nwk', 'newick')
+for tree in trees:
+    print(tree.rooted)
+```
+
+### read()
+
+```python
+Bio.Phylo.read(file, format, **kwargs)
+```
+
+Parse a file in the given format and return a single tree.
+
+**Parameters:**
+- `file` (str or file handle): File path or file handle to read
+- `format` (str): Tree file format ("newick", "nexus", "phyloxml", "nexml", "cdao")
+- `**kwargs`: Additional format-specific arguments
+
+**Returns:**
+- Tree object
+
+**Raises:**
+- `ValueError`: If there are zero or multiple trees in the file
+
+**Example:**
+```python
+import Bio.Phylo
+tree = Bio.Phylo.read('tree.nwk', 'newick')
+print(tree.count_terminals())
+```
+
+### write()
+
+```python
+Bio.Phylo.write(trees, file, format, **kwargs)
+```
+
+Write a sequence of trees to file in the given format.
+
+**Parameters:**
+- `trees` (Tree, Clade, or iterable): Tree object(s) to write
+- `file` (str or file handle): Output file path or file handle
+- `format` (str): Tree file format ("newick", "nexus", "phyloxml", "nexml", "cdao")
+- `**kwargs`: Additional format-specific arguments
+
+**Returns:**
+- Number of trees written
+
+**Example:**
+```python
+import Bio.Phylo
+trees = Bio.Phylo.parse('input.nwk', 'newick')
+Bio.Phylo.write(trees, 'output.xml', 'phyloxml')
+```
+
+### convert()
+
+```python
+Bio.Phylo.convert(in_file, in_format, out_file, out_format, parse_args=None, **kwargs)
+```
+
+Convert between two tree file formats.
+
+**Parameters:**
+- `in_file` (str or file handle): Input file path or handle
+- `in_format` (str): Input file format
+- `out_file` (str or file handle): Output file path or handle
+- `out_format` (str): Output file format
+- `parse_args` (dict, optional): Additional arguments for parsing
+- `**kwargs`: Additional arguments for writing
+
+**Returns:**
+- Number of trees converted
+
+**Example:**
+```python
+import Bio.Phylo
+Bio.Phylo.convert('tree.nwk', 'newick', 'tree.xml', 'phyloxml')
+```
+
+## Utility Functions
+
+### draw()
+
+```python
+Bio.Phylo.draw(tree, label_func=None, do_show=True, show_confidence=True, 
+               axes=None, branch_labels=None, label_colors=None, **kwargs)
+```
+
+Plot the given tree using matplotlib.
+
+### draw_ascii()
+
+```python
+Bio.Phylo.draw_ascii(tree, file=None, column_width=80)
+```
+
+Draw an ascii-art phylogenetic tree.
+
+### to_networkx()
+
+```python
+Bio.Phylo.to_networkx(tree)
+```
+
+Convert a Tree object to a networkx graph.
+
+**Parameters:**
+- `tree` (Tree): Tree object to convert
+
+**Returns:**
+- NetworkX DiGraph (if rooted) or Graph (if unrooted)
+
+### to_igraph()
+
+```python
+Bio.Phylo.to_igraph(tree, vertex_attributes=None, edge_attributes=('color', 'width'))
+```
+
+Convert a Tree object to an igraph Graph.
+
+**Parameters:**
+- `tree` (Tree): Tree object to convert
+- `vertex_attributes` (sequence, optional): Clade properties to store as vertex attributes
+- `edge_attributes` (sequence, optional): Clade properties to store as edge attributes
+
+**Returns:**
+- igraph Graph object
+
+## Tree Class
+
+### Bio.Phylo.BaseTree.Tree
+
+```python
+class Tree(root=None, rooted=True, id=None, name=None)
+```
+
+A phylogenetic tree, containing global info for the phylogeny.
+
+**Parameters:**
+- `root` (Clade, optional): The starting node of the tree
+- `rooted` (bool, default=True): Whether the tree is rooted
+- `id` (str, optional): The identifier of the tree
+- `name` (str, optional): The name/label of the tree
+
+**Methods:**
+
+#### find_clades()
+
+```python
+tree.find_clades(target=None, terminal=None, order='preorder', **kwargs)
+```
+
+Find each clade containing a matching element.
+
+**Parameters:**
+- `target` (TreeElement, type, dict, or callable, optional): Target specification
+- `terminal` (bool, optional): True for terminal nodes only, False for internal only
+- `order` (str): Traversal order ('preorder', 'postorder', 'level')
+- `**kwargs`: Attribute values to match
+
+**Returns:**
+- Iterator of matching Clade objects
+
+#### get_terminals()
+
+```python
+tree.get_terminals(order='preorder')
+```
+
+Get a list of all terminal (leaf) nodes.
+
+**Returns:**
+- List of Clade objects
+
+#### get_nonterminals()
+
+```python
+tree.get_nonterminals(order='preorder')
+```
+
+Get a list of all nonterminal (internal) nodes.
+
+**Returns:**
+- List of Clade objects
+
+#### count_terminals()
+
+```python
+tree.count_terminals()
+```
+
+Count the number of terminal (leaf) nodes.
+
+**Returns:**
+- int: Number of terminal nodes
+
+#### total_branch_length()
+
+```python
+tree.total_branch_length()
+```
+
+Calculate the sum of all branch lengths in this tree.
+
+**Returns:**
+- float: Total branch length
+
+#### common_ancestor()
+
+```python
+tree.common_ancestor(targets, *more_targets)
+```
+
+Most recent common ancestor (clade) of all the given targets.
+
+**Parameters:**
+- `targets`: Single target or list of targets
+- `*more_targets`: Additional targets
+
+**Returns:**
+- Clade: The MRCA node
+
+#### root_with_outgroup()
+
+```python
+tree.root_with_outgroup(outgroup_targets, *more_targets, outgroup_branch_length=None)
+```
+
+Reroot this tree with the outgroup clade containing outgroup_targets. Operates in-place.
+
+**Parameters:**
+- `outgroup_targets`: Target(s) defining the outgroup
+- `*more_targets`: Additional outgroup targets
+- `outgroup_branch_length` (float, optional): Length of branch leading to outgroup
+
+#### root_at_midpoint()
+
+```python
+tree.root_at_midpoint()
+```
+
+Root the tree at the midpoint of the two most distant taxa. Operates in-place.
+
+#### ladderize()
+
+```python
+tree.ladderize(reverse=False)
+```
+
+Sort clades in-place by number of terminal nodes.
+
+**Parameters:**
+- `reverse` (bool): If True, sort deepest-to-shallowest
+
+#### prune()
+
+```python
+tree.prune(target=None, **kwargs)
+```
+
+Prune a terminal clade from the tree.
+
+**Returns:**
+- Clade: Parent of the pruned target
+
+#### collapse()
+
+```python
+tree.collapse(target=None, **kwargs)
+```
+
+Delete target from the tree, relinking its children to its parent.
+
+**Returns:**
+- Clade: The parent clade
+
+#### distance()
+
+```python
+tree.distance(target1, target2=None)
+```
+
+Calculate the sum of branch lengths between two targets.
+
+**Parameters:**
+- `target1`: First target (or only target if measuring from root)
+- `target2` (optional): Second target
+
+**Returns:**
+- float: Distance between targets
+
+## Clade Class
+
+### Bio.Phylo.BaseTree.Clade
+
+```python
+class Clade(branch_length=None, name=None, clades=None, confidence=None, 
+            color=None, width=None)
+```
+
+A recursively defined sub-tree.
+
+**Parameters:**
+- `branch_length` (float, optional): Length of the branch leading to this clade
+- `name` (str, optional): The clade's name (label)
+- `clades` (list, optional): Sub-trees rooted under this tree's root
+- `confidence` (float, optional): Support value
+- `color` (BranchColor, optional): Display color of the branch
+- `width` (float, optional): Display width of the branch
+
+**Methods:**
+
+#### is_terminal()
+
+```python
+clade.is_terminal()
+```
+
+Check if this is a terminal (leaf) node.
+
+**Returns:**
+- bool: True if terminal, False otherwise
+
+#### is_bifurcating()
+
+```python
+clade.is_bifurcating()
+```
+
+Return True if tree downstream is strictly bifurcating.
+
+**Returns:**
+- bool: True if all nodes have 2 or 0 children
+
+#### is_monophyletic()
+
+```python
+clade.is_monophyletic(terminals, *more_terminals)
+```
+
+Check if the given terminals comprise a complete subclade.
+
+**Parameters:**
+- `terminals`: Terminal node(s) to check
+- `*more_terminals`: Additional terminal nodes
+
+**Returns:**
+- Clade or False: MRCA if monophyletic, False otherwise
+
+#### split()
+
+```python
+clade.split(n=2, branch_length=1.0)
+```
+
+Generate n new descendants (speciation event).
+
+**Parameters:**
+- `n` (int): Number of descendants to create
+- `branch_length` (float): Branch length for new clades
+
+## Supported Formats
+
+The following tree formats are supported:
+
+- **newick**: Newick/New Hampshire format
+- **nexus**: NEXUS format
+- **phyloxml**: PhyloXML format
+- **nexml**: NeXML format
+- **cdao**: CDAO format (requires rdflib)

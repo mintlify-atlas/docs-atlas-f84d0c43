@@ -1,0 +1,185 @@
+---
+title: Bio.Blast
+description: BLAST interface for sequence searching
+---
+
+The `Bio.Blast` module provides interfaces to NCBI's BLAST (Basic Local Alignment Search Tool) for sequence similarity searching.
+
+## NCBIWWW - Online BLAST Searches
+
+### qblast()
+
+Perform a BLAST search using NCBI's online QBLAST server.
+
+```python
+from Bio.Blast import NCBIWWW
+
+result_handle = NCBIWWW.qblast(
+    program="blastn",
+    database="nt",
+    sequence="ATGGCCATTGTAATGGGC"
+)
+```
+
+**Parameters:**
+
+- `program` (str): BLAST program to use (blastn, blastp, blastx, tblastn, or tblastx)
+- `database` (str): Database to search against (e.g., "nr", "nt", "swissprot")
+- `sequence` (str): Query sequence to search
+- `url_base` (str, optional): BLAST server URL (default: NCBI_BLAST_URL)
+- `format_type` (str, optional): Output format ("HTML", "Text", "ASN.1", or "XML", default: "XML")
+- `expect` (float, optional): Expectation value cutoff (default: 10.0)
+- `hitlist_size` (int, optional): Number of hits to return (default: 50)
+- `alignments` (int, optional): Number of alignments to show (default: 500)
+- `descriptions` (int, optional): Number of descriptions to show (default: 500)
+- `entrez_query` (str, optional): Entrez query to limit search (default: "(none)")
+- `matrix_name` (str, optional): Scoring matrix (e.g., PAM30, BLOSUM80)
+- `filter` (str, optional): Filter options ("none" turns off filtering)
+- `gapcosts` (str, optional): Gap costs
+- `nucl_penalty` (int, optional): Penalty for nucleotide mismatch
+- `nucl_reward` (int, optional): Reward for nucleotide match
+- `megablast` (bool, optional): Use MEga BLAST algorithm (blastn only)
+- `short_query` (bool, optional): Adjust parameters for short query sequences
+
+**Returns:** File handle with BLAST results
+
+**Source:** `Bio/Blast/NCBIWWW.py:45`
+
+## NCBIXML - Parsing BLAST XML Output
+
+### parse()
+
+Iterate over BLAST XML output, returning a generator of Blast records.
+
+```python
+from Bio.Blast import NCBIXML
+
+with open("my_blast.xml") as result_handle:
+    for blast_record in NCBIXML.parse(result_handle):
+        print(f"Query: {blast_record.query}")
+        for alignment in blast_record.alignments:
+            print(f"Hit: {alignment.title}")
+```
+
+**Parameters:**
+
+- `handle`: File handle or filename containing BLAST XML output
+- `debug` (int, optional): Debug level for parser output (default: 0)
+
+**Returns:** Generator yielding Blast record objects
+
+**Source:** `Bio/Blast/NCBIXML.py:1224`
+
+### read()
+
+Read a single BLAST record from XML file (assumes only one query).
+
+```python
+from Bio.Blast import NCBIXML
+
+with open("single_blast.xml") as result_handle:
+    blast_record = NCBIXML.read(result_handle)
+    print(f"Query: {blast_record.query}")
+```
+
+**Parameters:**
+
+- `handle`: File handle or filename containing BLAST XML output
+- `debug` (int, optional): Debug level for parser output (default: 0)
+
+**Returns:** Single Blast record object
+
+**Raises:** ValueError if file contains zero or more than one record
+
+**Source:** `Bio/Blast/NCBIXML.py:1200`
+
+## Blast Record Classes
+
+### Blast
+
+Stores results from a BLAST search.
+
+**Attributes:**
+
+- `query` (str): Query sequence identifier
+- `query_letters` (int): Length of query sequence
+- `database` (str): Database searched
+- `descriptions` (list): List of Description objects
+- `alignments` (list): List of Alignment objects
+- `application` (str): BLAST program used
+- `version` (str): BLAST version
+- `expect` (float): Expectation value cutoff
+- `matrix` (str): Scoring matrix used
+
+**Source:** `Bio/Blast/NCBIXML.py:438`
+
+### Alignment
+
+Stores information about one hit in the alignments section.
+
+**Attributes:**
+
+- `title` (str): Hit description
+- `hit_id` (str): Hit identifier
+- `hit_def` (str): Hit definition
+- `length` (int): Length of hit sequence
+- `hsps` (list): List of HSP objects
+
+**Source:** `Bio/Blast/NCBIXML.py:149`
+
+### HSP
+
+Stores information about one high-scoring pair (HSP) in an alignment hit.
+
+**Attributes:**
+
+- `score` (float): BLAST score
+- `bits` (float): Bit score
+- `expect` (float): E-value
+- `identities` (int): Number of identical residues
+- `positives` (int): Number of positive-scoring residues
+- `gaps` (int): Number of gaps
+- `align_length` (int): Length of alignment
+- `query` (str): Query sequence in alignment
+- `query_start` (int): Start position in query (1-based)
+- `query_end` (int): End position in query (1-based)
+- `match` (str): Match string showing alignment
+- `sbjct` (str): Subject sequence in alignment
+- `sbjct_start` (int): Start position in subject (1-based)
+- `sbjct_end` (int): End position in subject (1-based)
+- `strand` (tuple): Query and subject strand information
+- `frame` (tuple): Frame information for translated searches
+
+**Source:** `Bio/Blast/NCBIXML.py:176`
+
+## Example
+
+```python
+from Bio.Blast import NCBIWWW, NCBIXML
+from Bio import SeqIO
+
+# Read sequence
+record = SeqIO.read("my_sequence.fasta", "fasta")
+
+# Run BLAST search
+result_handle = NCBIWWW.qblast(
+    program="blastn",
+    database="nt",
+    sequence=record.seq,
+    hitlist_size=10
+)
+
+# Parse results
+blast_record = NCBIXML.read(result_handle)
+
+print(f"Query: {blast_record.query}")
+print(f"Database: {blast_record.database}")
+print(f"Number of hits: {len(blast_record.alignments)}")
+
+for alignment in blast_record.alignments:
+    for hsp in alignment.hsps:
+        if hsp.expect < 0.01:
+            print(f"\nAlignment: {alignment.title}")
+            print(f"E-value: {hsp.expect}")
+            print(f"Identity: {hsp.identities}/{hsp.align_length}")
+```

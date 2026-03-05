@@ -1,0 +1,351 @@
+---
+title: Alignments
+description: Working with sequence alignments using MultipleSeqAlignment and Alignment classes
+---
+
+Biopython provides two main classes for handling sequence alignments: `MultipleSeqAlignment` for traditional multiple sequence alignments (MSAs) where all sequences have the same length (with gaps), and `Alignment` for more flexible coordinate-based alignments.
+
+## MultipleSeqAlignment
+
+Represents classical multiple sequence alignments with equal-length sequences.
+
+### Creating Alignments
+
+#### From SeqRecord Objects
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+a = SeqRecord(Seq("AAAACGT"), id="Alpha")
+b = SeqRecord(Seq("AAA-CGT"), id="Beta")
+c = SeqRecord(Seq("AAAAGGT"), id="Gamma")
+
+align = MultipleSeqAlignment([a, b, c])
+print(align)
+# Alignment with 3 rows and 7 columns
+# AAAACGT Alpha
+# AAA-CGT Beta
+# AAAAGGT Gamma
+```
+
+#### Reading from Files
+
+```python
+from Bio import AlignIO
+
+align = AlignIO.read("alignment.aln", "clustal")
+print(f"Alignment with {len(align)} rows and {align.get_alignment_length()} columns")
+
+# Iterate over alignments in a file
+for alignment in AlignIO.parse("alignments.sto", "stockholm"):
+    print(len(alignment))
+```
+
+### Accessing Alignment Data
+
+#### Rows (Sequences)
+
+```python
+from Bio import AlignIO
+
+align = AlignIO.read("opuntia.aln", "clustal")
+
+# Get length
+print(len(align))  # Number of sequences
+
+# Iterate over sequences
+for record in align:
+    print(f"{record.id}: {len(record)}")
+
+# Access by index
+first_seq = align[0]
+print(first_seq.id)
+print(first_seq.seq)
+```
+
+#### Columns
+
+```python
+# Get a single column
+print(align[:, 1])  # String of residues at position 1
+
+# Get multiple columns
+print(align[:, :10])  # First 10 columns as alignment
+print(align[:, -10:])  # Last 10 columns
+```
+
+#### Slicing Alignments
+
+```python
+# Slice by rows
+print(align[0:2])  # First 2 sequences
+
+# Slice by columns
+print(align[:, 10:20])  # Columns 10-20
+
+# Slice both dimensions
+print(align[1:3, 5:15])  # Sequences 1-2, columns 5-15
+
+# Reverse rows
+print(align[::-1])
+
+# Every second sequence
+print(align[::2])
+```
+
+### Alignment Operations
+
+#### Adding Alignments
+
+Combine alignments column-wise:
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+a1 = SeqRecord(Seq("AAAAC"), id="Alpha")
+b1 = SeqRecord(Seq("AAA-C"), id="Beta")
+left = MultipleSeqAlignment([a1, b1])
+
+a2 = SeqRecord(Seq("GT"), id="Alpha")
+b2 = SeqRecord(Seq("GT"), id="Beta")
+right = MultipleSeqAlignment([a2, b2])
+
+# Combine by columns
+combined = left + right
+print(combined)
+# Alignment with 2 rows and 7 columns
+# AAAACGT Alpha
+# AAA-CGT Beta
+```
+
+#### Sorting Alignments
+
+```python
+align = AlignIO.read("alignment.aln", "clustal")
+
+# Sort by sequence ID
+align.sort()
+
+# Sort by custom key
+from Bio.SeqUtils import gc_fraction
+align.sort(key=lambda record: gc_fraction(record.seq))
+
+# Reverse sort
+align.sort(reverse=True)
+```
+
+#### Extending Alignments
+
+Add more sequences (rows):
+
+```python
+d = SeqRecord(Seq("AAAACGT"), id="Delta")
+e = SeqRecord(Seq("AAA-GGT"), id="Epsilon")
+
+align.extend([d, e])
+print(len(align))  # Now has 2 more sequences
+```
+
+### Alignment Statistics
+
+#### Substitution Matrix
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+seq1 = SeqRecord(Seq("ACGT"), id="seq1")
+seq2 = SeqRecord(Seq("A--A"), id="seq2")
+seq3 = SeqRecord(Seq("ACGT"), id="seq3")
+seq4 = SeqRecord(Seq("TTTC"), id="seq4")
+
+alignment = MultipleSeqAlignment([seq1, seq2, seq3, seq4])
+
+# Calculate substitution matrix
+m = alignment.substitutions
+print(m)
+#     A   C   G   T
+# A 3.0 0.5 0.0 2.5
+# C 0.5 1.0 0.0 2.0
+# G 0.0 0.0 1.0 1.0
+# T 2.5 2.0 1.0 1.0
+```
+
+### Annotations
+
+#### Column Annotations
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+a = SeqRecord(Seq("AAAACGT"), id="Alpha")
+b = SeqRecord(Seq("AAA-CGT"), id="Beta")
+
+align = MultipleSeqAlignment(
+    [a, b],
+    annotations={"tool": "demo"},
+    column_annotations={"stats": "CCCXCCC"}
+)
+
+print(align.annotations)
+# {'tool': 'demo'}
+
+print(align.column_annotations)
+# {'stats': 'CCCXCCC'}
+```
+
+### Converting to Alignment Objects
+
+```python
+# Convert MSA to coordinate-based Alignment
+alignment = align.alignment
+```
+
+## Alignment Class
+
+The `Alignment` class uses coordinates to define alignments more flexibly.
+
+### Creating Alignments
+
+```python
+from Bio.Seq import Seq
+from Bio.Align import Alignment
+import numpy as np
+
+sequences = [Seq("TAGGCATACGTG"),
+             Seq("AACGTACGT"),
+             Seq("ACGCATACTTG")]
+
+# Define coordinates
+coordinates = np.array([[ 0,  1,  4,  6, 11, 12],
+                         [ 0,  1,  4,  4,  9,  9],
+                         [ 0,  0,  3,  5, 10, 11]])
+
+alignment = Alignment(sequences, coordinates)
+print(alignment)
+#           0 TAGGCATACGTG 12
+#           0 AACG--TACGT-  9
+#           0 -ACGCATACTTG 11
+```
+
+### Parsing Printed Alignments
+
+```python
+from Bio.Align import Alignment
+from Bio.Seq import Seq
+
+lines = [b"TAGGCATACGTG",
+         b"AACG--TACGT-",
+         b"-ACGCATACTTG"]
+
+sequences, coordinates = Alignment.parse_printed_alignment(lines)
+sequences = [Seq(seq) for seq in sequences]
+alignment = Alignment(sequences, coordinates)
+```
+
+### Alignment Properties
+
+```python
+alignment.sequences      # List of sequences
+alignment.coordinates    # NumPy array of coordinates
+alignment.score          # Alignment score (if available)
+alignment.annotations    # Dictionary of annotations
+alignment.column_annotations  # Column annotations
+```
+
+### Formatting Alignments
+
+```python
+# Format as specific file type
+fasta_string = alignment.format("fasta")
+stockholm_string = alignment.format("stockholm")
+
+# Use f-strings
+print(f"Alignment:\n{alignment:fasta}")
+```
+
+### Combining Pairwise Alignments
+
+Create MSA from pairwise alignments with common reference:
+
+```python
+from Bio.Align import PairwiseAligner, Alignment
+import numpy as np
+
+reference = "ACGT"
+seq1 = "ACGGT"
+seq2 = "AT"
+
+aligner = PairwiseAligner()
+pwa1 = next(aligner.align(reference, seq1))
+pwa2 = next(aligner.align(reference, seq2))
+
+# Combine into MSA
+msa = Alignment.from_alignments_with_same_reference([pwa1, pwa2])
+print(msa.format("fasta"))
+# >reference
+# ACG-T
+# >seq1
+# ACGGT
+# >seq2
+# A---T
+```
+
+## Alignment File I/O
+
+### Reading Alignments
+
+```python
+from Bio import AlignIO
+
+# Read single alignment
+alignment = AlignIO.read("example.aln", "clustal")
+
+# Read multiple alignments
+alignments = AlignIO.parse("alignments.phy", "phylip")
+for alignment in alignments:
+    print(f"Alignment: {len(alignment)} sequences")
+```
+
+### Writing Alignments
+
+```python
+from Bio import AlignIO
+
+# Write to file
+AlignIO.write(alignment, "output.phy", "phylip")
+
+# Write multiple alignments
+AlignIO.write([align1, align2], "output.sto", "stockholm")
+```
+
+### Supported Formats
+
+- `clustal` - Clustal alignment format
+- `fasta` - FASTA format (with gaps)
+- `phylip` - PHYLIP format
+- `stockholm` - Stockholm format
+- `nexus` - NEXUS format
+- `emboss` - EMBOSS alignment format
+- `mauve` - Mauve format
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="SeqRecords" icon="bookmark" href="/core/seq-records">
+    Sequences with annotations
+  </Card>
+  <Card title="Reading Files" icon="file-arrow-down" href="/seqio/reading-writing">
+    Reading sequence files
+  </Card>
+  <Card title="Pairwise Alignment" icon="align-center" href="/align/pairwise">
+    Aligning two sequences
+  </Card>
+</CardGroup>

@@ -1,0 +1,339 @@
+---
+title: Bio.SeqRecord
+description: API reference for the Bio.SeqRecord module providing sequence records with annotations
+---
+
+# Bio.SeqRecord
+
+Represent a Sequence Record, a sequence with annotation.
+
+## Overview
+
+The `SeqRecord` class holds a biological sequence and information about it. It provides a way to bundle sequence data with annotations, features, identifiers, and other metadata.
+
+## Classes
+
+### SeqRecord
+
+A sequence record that combines a sequence with its annotations.
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+record = SeqRecord(
+    Seq("MKQHKAMIVALIVICITAVVAALVTRKDLCEVHIRTGQTEVAVF"),
+    id="YP_025292.1",
+    name="HokC",
+    description="toxic membrane protein"
+)
+print(record)
+```
+
+#### Constructor
+
+```python
+SeqRecord(
+    seq,
+    id="<unknown id>",
+    name="<unknown name>",
+    description="<unknown description>",
+    dbxrefs=None,
+    features=None,
+    annotations=None,
+    letter_annotations=None
+)
+```
+
+<ParamField path="seq" type="Seq | MutableSeq" required>
+  The sequence itself.
+</ParamField>
+
+<ParamField path="id" type="str" default="<unknown id>">
+  Sequence identifier (e.g., accession number).
+</ParamField>
+
+<ParamField path="name" type="str" default="<unknown name>">
+  Sequence name (e.g., gene name).
+</ParamField>
+
+<ParamField path="description" type="str" default="<unknown description>">
+  Description or title for the sequence.
+</ParamField>
+
+<ParamField path="dbxrefs" type="list[str]" optional>
+  List of database cross-references.
+</ParamField>
+
+<ParamField path="features" type="list[SeqFeature]" optional>
+  List of SeqFeature objects describing features on the sequence.
+</ParamField>
+
+<ParamField path="annotations" type="dict" optional>
+  Dictionary of annotations about the whole sequence.
+</ParamField>
+
+<ParamField path="letter_annotations" type="dict" optional>
+  Dictionary of per-letter annotations (e.g., quality scores).
+</ParamField>
+
+#### Attributes
+
+##### seq
+
+```python
+seq: Seq | MutableSeq | None
+```
+
+The sequence itself. Can be a Seq or MutableSeq object.
+
+##### id
+
+```python
+id: str | None
+```
+
+Sequence identifier such as a locus tag or accession number.
+
+##### name
+
+```python
+name: str
+```
+
+Sequence name, e.g., gene name.
+
+##### description
+
+```python
+description: str
+```
+
+Human-readable description or title.
+
+##### dbxrefs
+
+```python
+dbxrefs: list[str]
+```
+
+List of database cross-references.
+
+##### features
+
+```python
+features: list[SeqFeature]
+```
+
+List of SeqFeature objects with information about parts of the sequence.
+
+##### annotations
+
+```python
+annotations: dict
+```
+
+Dictionary of annotations about the whole sequence.
+
+##### letter_annotations
+
+```python
+letter_annotations: dict
+```
+
+Dictionary of per-letter annotations. Each value must be a sequence of the same length as the sequence.
+
+**Example:**
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("Quality/example.fastq", "fastq")
+print(record.letter_annotations["phred_quality"][:10])
+# Output: [28, 28, 28, 28, 28, 28, 28, 28, 28, 28]
+```
+
+#### Methods
+
+##### format()
+
+Return the record as a string in the specified file format.
+
+```python
+format(format)
+```
+
+<ParamField path="format" type="str" required>
+  File format name (lowercase, e.g., "fasta", "genbank").
+</ParamField>
+
+**Returns:** `str` - The formatted sequence record.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+record = SeqRecord(
+    Seq("MKQHKAMIVALIVICITAVVAALVTRKDLCEVHIRTGQTEVAVF"),
+    id="YP_025292.1",
+    description="toxic membrane protein"
+)
+print(record.format("fasta"))
+# Output:
+# >YP_025292.1 toxic membrane protein
+# MKQHKAMIVALIVICITAVVAALVTRKDLCEVHIRTGQTEVAVF
+```
+
+##### upper()
+
+Return a copy of the record with an uppercase sequence.
+
+```python
+upper()
+```
+
+**Returns:** `SeqRecord` - Record with uppercase sequence.
+
+**Example:**
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+record = SeqRecord(Seq("acgtACGT"), id="Test")
+print(record.upper().seq)  # Seq('ACGTACGT')
+```
+
+##### lower()
+
+Return a copy of the record with a lowercase sequence.
+
+```python
+lower()
+```
+
+**Returns:** `SeqRecord` - Record with lowercase sequence.
+
+##### reverse_complement()
+
+Return a new SeqRecord with the reverse complement sequence.
+
+```python
+reverse_complement(
+    id=False,
+    name=False,
+    description=False,
+    features=True,
+    annotations=False,
+    letter_annotations=True,
+    dbxrefs=False
+)
+```
+
+<ParamField path="id" type="bool | str" default="False">
+  If True, keep parent's id. If string, use as new id. If False, use default.
+</ParamField>
+
+<ParamField path="name" type="bool | str" default="False">
+  If True, keep parent's name. If string, use as new name. If False, use default.
+</ParamField>
+
+<ParamField path="description" type="bool | str" default="False">
+  If True, keep parent's description. If string, use as new description. If False, use default.
+</ParamField>
+
+<ParamField path="features" type="bool | list" default="True">
+  If True, keep features with adjusted locations. If False, omit features.
+</ParamField>
+
+<ParamField path="annotations" type="bool | dict" default="False">
+  If True, keep annotations. If False, omit them.
+</ParamField>
+
+<ParamField path="letter_annotations" type="bool | dict" default="True">
+  If True, keep letter_annotations (reversed). If False, omit them.
+</ParamField>
+
+<ParamField path="dbxrefs" type="bool | list" default="False">
+  If True, keep database cross-references. If False, omit them.
+</ParamField>
+
+**Returns:** `SeqRecord` - New record with reverse complement sequence.
+
+**Example:**
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("Quality/example.fastq", "fastq")
+rc_record = record.reverse_complement(id=record.id + "_rc")
+print(rc_record.id)
+# Output: EAS54_6_R1_2_1_413_324_rc
+```
+
+##### translate()
+
+Return a new SeqRecord with the translated protein sequence.
+
+```python
+translate(
+    table="Standard",
+    stop_symbol="*",
+    to_stop=False,
+    cds=False,
+    gap=None,
+    id=False,
+    name=False,
+    description=False,
+    features=False,
+    annotations=False,
+    letter_annotations=False,
+    dbxrefs=False
+)
+```
+
+**Returns:** `SeqRecord` - New record with translated protein sequence.
+
+### Slicing
+
+SeqRecord objects can be sliced to extract subsequences:
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+
+rec = SeqRecord(
+    Seq("MAAGVKQLADDRTLLMAGVSHDLRTPLTRIRLATEMMSEQDGYLAESINKDIEECNAIIEQFIDYLR"),
+    id="1JOY",
+    name="EnvZ"
+)
+rec.features.append(SeqFeature(SimpleLocation(20, 21), type="Site"))
+
+# Extract a subsequence
+sub = rec[11:41]
+print(sub.seq)  # Seq('RTLLMAGVSHDLRTPLTRIRLATEMMSEQD')
+print(len(sub.features))  # 1 (feature within the slice)
+```
+
+### Addition
+
+SeqRecord objects can be added together:
+
+```python
+from Bio import SeqIO
+
+plasmid = SeqIO.read("GenBank/pBAD30.gb", "gb")
+left = plasmid[:3765]
+right = plasmid[3765:]
+new = right + left  # Circular permutation
+print(len(new) == len(plasmid))  # True
+```
+
+## See Also
+
+- [Bio.Seq](/api/seq) - Sequence objects
+- [Bio.SeqFeature](/api/seqfeature) - Sequence features
+- [Bio.SeqIO](/api/seqio) - Reading and writing sequence files

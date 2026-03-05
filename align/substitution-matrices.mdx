@@ -1,0 +1,476 @@
+---
+title: Substitution Matrices
+description: Using and creating substitution matrices for sequence alignment scoring
+---
+
+Substitution matrices provide scoring schemes for sequence alignments by defining values for aligning different residues (nucleotides or amino acids) to each other.
+
+## What are Substitution Matrices?
+
+Substitution matrices define scores for matching and mismatching residues based on:
+- **Evolutionary relationships**: How likely one residue is to mutate to another
+- **Structural similarity**: How similar amino acid properties are
+- **Observed frequencies**: Statistical analysis of real alignments
+
+## Built-in Matrices
+
+Biopython provides many standard substitution matrices through `Bio.Align.substitution_matrices`:
+
+### Loading Matrices
+
+```python
+from Bio.Align import substitution_matrices
+
+# List available matrices
+print(substitution_matrices.load())
+# ['BENNER22', 'BENNER6', 'BLOSUM45', 'BLOSUM50', 'BLOSUM62', 
+#  'BLOSUM80', 'BLOSUM90', 'PAM30', 'PAM70', 'PAM250', ...]
+
+# Load a specific matrix
+blosum62 = substitution_matrices.load("BLOSUM62")
+print(blosum62)
+```
+
+### BLOSUM Matrices
+
+BLOSUM (BLOcks SUbstitution Matrix) matrices are based on observed substitutions in conserved protein regions:
+
+```python
+from Bio.Align import substitution_matrices
+
+# BLOSUM62 - general purpose, widely used
+blosum62 = substitution_matrices.load("BLOSUM62")
+
+# BLOSUM80 - for more similar sequences  
+blosum80 = substitution_matrices.load("BLOSUM80")
+
+# BLOSUM45 - for more divergent sequences
+blosum45 = substitution_matrices.load("BLOSUM45")
+
+print(blosum62)
+```
+
+Output:
+```
+     A    R    N    D    C    Q    E    G    H    I    L    K    M    F    P    S    T    W    Y    V
+A  4.0 -1.0 -2.0 -2.0  0.0 -1.0 -1.0  0.0 -2.0 -1.0 -1.0 -1.0 -1.0 -2.0 -1.0  1.0  0.0 -3.0 -2.0  0.0
+R -1.0  5.0  0.0 -2.0 -3.0  1.0  0.0 -2.0  0.0 -3.0 -2.0  2.0 -1.0 -3.0 -2.0 -1.0 -1.0 -3.0 -2.0 -3.0
+...
+```
+
+### PAM Matrices
+
+PAM (Point Accepted Mutation) matrices model evolutionary distance:
+
+```python
+# PAM30 - closely related sequences
+pam30 = substitution_matrices.load("PAM30")
+
+# PAM70 - medium divergence
+pam70 = substitution_matrices.load("PAM70")
+
+# PAM250 - distantly related sequences
+pam250 = substitution_matrices.load("PAM250")
+```
+
+### Nucleotide Matrices
+
+```python
+# BLASTN matrix for DNA
+blastn = substitution_matrices.load("BLASTN")
+print(blastn)
+```
+
+## Using Matrices in Alignments
+
+### With PairwiseAligner
+
+```python
+from Bio import Align
+from Bio.Align import substitution_matrices
+
+# Load matrix
+matrix = substitution_matrices.load("BLOSUM62")
+
+# Configure aligner
+aligner = Align.PairwiseAligner()
+aligner.substitution_matrix = matrix
+aligner.open_gap_score = -10
+aligner.extend_gap_score = -0.5
+
+# Align protein sequences
+seq1 = "KEVLA"
+seq2 = "EVL"
+
+alignments = aligner.align(seq1, seq2)
+for alignment in alignments:
+    print(alignment)
+    print(f"Score: {alignment.score}")
+```
+
+### Accessing Matrix Values
+
+```python
+from Bio.Align import substitution_matrices
+
+matrix = substitution_matrices.load("BLOSUM62")
+
+# Get specific score
+score = matrix["A", "R"]
+print(f"A-R score: {score}")  # -1.0
+
+# Matrix is symmetric
+assert matrix["A", "R"] == matrix["R", "A"]
+
+# Get diagonal (self-scores)
+for aa in "ARNDCQEGHILKMFPSTWYV":
+    print(f"{aa}: {matrix[aa, aa]}")
+```
+
+## The Array Class
+
+Substitution matrices use the `Array` class, which supports both integer and letter indexing:
+
+### One-Dimensional Arrays
+
+For storing frequencies or counts:
+
+```python
+from Bio.Align.substitution_matrices import Array
+
+# Create array for nucleotide counts
+counts = Array("ACGT")
+counts["A"] = 10
+counts["C"] = 8
+counts["G"] = 12
+counts["T"] = 6
+
+print(counts)
+```
+
+Output:
+```
+A 10.0
+C  8.0
+G 12.0
+T  6.0
+```
+
+### Two-Dimensional Arrays
+
+For substitution matrices:
+
+```python
+from Bio.Align.substitution_matrices import Array
+import numpy as np
+
+# Create custom matrix
+matrix = Array("ACGT", dims=2)
+matrix["A", "A"] = 5
+matrix["A", "C"] = -4
+matrix["C", "C"] = 5
+# ... set other values
+
+print(matrix)
+```
+
+### Array Operations
+
+```python
+from Bio.Align.substitution_matrices import Array
+import numpy as np
+
+# Create array
+x = Array("ACGT")
+x["A"] = 0.25
+x["C"] = 0.25
+x["G"] = 0.25
+x["T"] = 0.25
+
+# Mathematical operations
+y = x * 2
+z = x + y
+
+# Convert to numpy array
+array = np.array(x)
+
+# Convert to dictionary
+dict_x = dict(x)
+print(dict_x)  # {'A': 0.25, 'C': 0.25, 'G': 0.25, 'T': 0.25}
+```
+
+## Creating Custom Matrices
+
+### From Pairwise Alignment
+
+Calculate a substitution matrix from two aligned sequences:
+
+```python
+from Bio import Align
+from Bio.Align import substitution_matrices
+from Bio import SeqIO
+import numpy as np
+
+# Read sequences
+seq1 = SeqIO.read("ecoli.fa", "fasta")
+seq2 = SeqIO.read("bsubtilis.fa", "fasta")
+
+# Align sequences
+aligner = Align.PairwiseAligner(scoring="blastn")
+aligner.mode = "local"
+alignments = aligner.align(seq1, seq2)
+alignment = alignments[0]
+
+# Count substitutions
+substitutions = alignment.substitutions
+print(substitutions)
+```
+
+Output:
+```
+      A     C     G     T
+A 307.0  19.0  34.0  19.0
+C  15.0 280.0  25.0  29.0
+G  34.0  24.0 401.0  20.0
+T  24.0  36.0  20.0 228.0
+```
+
+### Calculate Log-Odds Matrix
+
+Convert observed frequencies to log-odds scores:
+
+```python
+import numpy as np
+
+# Normalize substitution counts
+observed_frequencies = substitutions / substitutions.sum()
+
+# Make symmetric
+observed_frequencies = (
+    observed_frequencies + observed_frequencies.transpose()
+) / 2.0
+
+# Calculate background frequencies
+background = observed_frequencies.sum(0)
+
+# Expected frequencies
+expected_frequencies = background[:, None].dot(background[None, :])
+
+# Log-odds matrix
+odds_ratios = observed_frequencies / expected_frequencies
+scoring_matrix = np.log2(odds_ratios)
+
+print(scoring_matrix)
+```
+
+Output:
+```
+     A    C    G    T
+A  1.7 -2.4 -1.8 -1.8
+C -2.4  1.8 -2.2 -1.1
+G -1.8 -2.2  1.4 -2.3
+T -1.8 -1.1 -2.3  1.9
+```
+
+### From Multiple Sequence Alignment
+
+Create a matrix from a multiple alignment:
+
+```python
+from Bio import AlignIO
+import numpy as np
+
+# Read alignment
+alignment = AlignIO.read("protein.aln", "clustal")
+
+# Get substitution counts
+substitutions = alignment.substitutions
+
+# Select specific amino acids
+substitutions = substitutions.select("DEHKR")
+
+# Normalize
+observed_frequencies = substitutions / substitutions.sum()
+observed_frequencies = (
+    observed_frequencies + observed_frequencies.transpose()
+) / 2.0
+
+# Background frequencies
+background = observed_frequencies.sum(0)
+
+# Expected frequencies
+expected_frequencies = background[:, None].dot(background[None, :])
+
+# Calculate log-odds
+scoring_matrix = np.log2(observed_frequencies / expected_frequencies)
+print(scoring_matrix)
+```
+
+Output:
+```
+      D    E    H     K    R
+D   2.1 -1.5 -5.1 -10.4 -4.2
+E  -1.5  1.7 -4.4  -5.1 -8.3
+H  -5.1 -4.4  3.3  -4.4 -4.7
+K -10.4 -5.1 -4.4   1.9 -2.3
+R  -4.2 -8.3 -4.7  -2.3  2.5
+```
+
+## Matrix Selection
+
+### Selecting Subsets
+
+Extract specific residues from a matrix:
+
+```python
+from Bio.Align import substitution_matrices
+
+matrix = substitution_matrices.load("BLOSUM62")
+
+# Select hydrophobic amino acids
+hydrophobic = matrix.select("AILMFWYV")
+print(hydrophobic)
+
+# Reorder alphabet
+reordered = matrix.select("ILVAMFYW")
+```
+
+### Adding Missing Letters
+
+```python
+from Bio.Align.substitution_matrices import Array
+import numpy as np
+
+# Create matrix
+matrix = Array("AC", dims=2, data=np.array([[5, -4], [-4, 5]]))
+print(matrix)
+
+# Add missing nucleotides (values set to 0)
+full_matrix = matrix.select("ACGT")
+print(full_matrix)
+```
+
+## Using with External Tools
+
+### BLAST-style Matrices
+
+```python
+from Bio import Align
+from Bio.Align import substitution_matrices
+
+# Use BLASTP scoring scheme
+aligner = Align.PairwiseAligner(scoring="blastp")
+print(aligner.substitution_matrix)
+
+# Or manually configure
+matrix = substitution_matrices.load("BLOSUM62")
+aligner = Align.PairwiseAligner()
+aligner.substitution_matrix = matrix
+aligner.open_gap_score = -11
+aligner.extend_gap_score = -1
+```
+
+### Custom Match/Mismatch
+
+For simple nucleotide alignments:
+
+```python
+from Bio import Align
+
+aligner = Align.PairwiseAligner()
+aligner.match_score = 1.0
+aligner.mismatch_score = -2.0
+
+# This is equivalent to a simple matrix:
+# match: +1, mismatch: -2 for all pairs
+```
+
+## Matrix Properties
+
+### Alphabet
+
+```python
+from Bio.Align import substitution_matrices
+
+matrix = substitution_matrices.load("BLOSUM62")
+print(matrix.alphabet)
+# Output: 'ARNDCQEGHILKMFPSTWYV'
+```
+
+### Symmetry
+
+Substitution matrices are typically symmetric:
+
+```python
+assert matrix["A", "R"] == matrix["R", "A"]
+assert matrix["K", "E"] == matrix["E", "K"]
+```
+
+### Statistics
+
+```python
+import numpy as np
+from Bio.Align import substitution_matrices
+
+matrix = substitution_matrices.load("BLOSUM62")
+
+# Convert to numpy array
+array = np.array(matrix)
+
+# Calculate statistics
+print(f"Min score: {array.min()}")
+print(f"Max score: {array.max()}")
+print(f"Mean score: {array.mean():.2f}")
+```
+
+## Example: Complete Workflow
+
+Create and use a custom substitution matrix:
+
+```python
+from Bio import Align, AlignIO
+from Bio.Align import substitution_matrices
+import numpy as np
+
+# 1. Read multiple alignment
+alignment = AlignIO.read("sequences.aln", "clustal")
+
+# 2. Calculate substitution frequencies
+substitutions = alignment.substitutions
+
+# 3. Select amino acids of interest
+substitutions = substitutions.select("ACDEFGHIKLMNPQRSTVWY")
+
+# 4. Normalize
+observed = substitutions / substitutions.sum()
+observed = (observed + observed.transpose()) / 2.0
+
+# 5. Calculate background
+background = observed.sum(0)
+
+# 6. Expected frequencies
+expected = background[:, None].dot(background[None, :])
+
+# 7. Log-odds scoring matrix
+matrix = np.log2(observed / expected)
+
+# 8. Use in alignment
+aligner = Align.PairwiseAligner()
+aligner.substitution_matrix = matrix
+aligner.open_gap_score = -10
+aligner.extend_gap_score = -1
+
+# 9. Align new sequences
+alignments = aligner.align("SEQUENCE1", "SEQUENCE2")
+print(alignments[0])
+```
+
+## Best Practices
+
+- Use **BLOSUM62** for general protein alignments
+- Use **BLOSUM80** for closely related proteins
+- Use **BLOSUM45** for distantly related proteins
+- Use **PAM30** for very similar sequences
+- Use **PAM250** for evolutionary studies
+- Always set gap penalties appropriate to your matrix
+- Consider the evolutionary distance between sequences

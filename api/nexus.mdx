@@ -1,0 +1,324 @@
+---
+title: Bio.Nexus
+description: API reference for the Bio.Nexus module for parsing and manipulating NEXUS files
+---
+
+## Overview
+
+The `Bio.Nexus` module provides a NEXUS file parser and objects to model phylogenetic data in NEXUS format.
+
+## Nexus Class
+
+### Bio.Nexus.Nexus.Nexus
+
+```python
+class Nexus(input=None)
+```
+
+Main class for the management of NEXUS files. Create the Nexus class to parse and manipulate NEXUS format phylogenetic files.
+
+**Parameters:**
+- `input` (str or file handle, optional): NEXUS file path, file handle, or string content
+
+**Attributes:**
+- `ntax` (int): Number of taxa
+- `nchar` (int): Number of characters
+- `taxlabels` (list): Labels for taxa, ordered by their id
+- `charlabels` (dict, optional): Labels for characters
+- `statelabels` (dict, optional): Labels for character states
+- `datatype` (str): Data type ("dna", "rna", "nucleotide", "protein", "standard")
+- `respectcase` (bool): Case sensitivity
+- `missing` (str): Symbol for missing characters (default "?")
+- `gap` (str): Symbol for gaps (default "-")
+- `symbols` (list, optional): Set of valid symbols
+- `interleave` (bool): Whether matrix is interleaved
+- `matrix` (dict): Dictionary mapping taxon names to sequences
+- `trees` (list): List of Tree objects
+- `taxsets` (dict): Dictionary of taxon sets
+- `charsets` (dict): Dictionary of character sets
+- `charpartitions` (dict): Dictionary of character partitions
+- `taxpartitions` (dict): Dictionary of taxon partitions
+- `translate` (dict, optional): Translation table for taxon numbers
+
+**Methods:**
+
+#### read()
+
+```python
+nexus.read(input)
+```
+
+Read and parse NEXUS input.
+
+**Parameters:**
+- `input` (str or file handle): Filename, file-handle, or string content
+
+**Example:**
+```python
+from Bio.Nexus import Nexus
+nex = Nexus.Nexus()
+nex.read('data.nex')
+print(f"Number of taxa: {nex.ntax}")
+print(f"Number of characters: {nex.nchar}")
+```
+
+#### write()
+
+```python
+nexus.write()
+```
+
+Generate and return a NEXUS file string representation.
+
+**Returns:**
+- str: NEXUS format string
+
+#### export()
+
+```python
+nexus.export(filename=None, format='nexus', interleave=False, 
+             mrbayes=False, paup=False)
+```
+
+Export the NEXUS data to a file.
+
+**Parameters:**
+- `filename` (str, optional): Output filename (if None, returns string)
+- `format` (str): Output format ("nexus", "phylip", "fasta")
+- `interleave` (bool): Whether to use interleaved format
+- `mrbayes` (bool): Format names for MrBayes compatibility
+- `paup` (bool): Format for PAUP compatibility
+
+#### append()
+
+```python
+nexus.append(nexus_obj)
+```
+
+Append another NEXUS object to this one.
+
+**Parameters:**
+- `nexus_obj` (Nexus): Another Nexus object to append
+
+## Tree Class
+
+### Bio.Nexus.Trees.Tree
+
+```python
+class Tree(tree=None, weight=1.0, rooted=False, name='', 
+           data=NodeData, values_are_support=False, max_support=1.0)
+```
+
+Represent a tree using a chain of nodes with one predecessor (ancestor) and multiple successors (subclades).
+
+**Parameters:**
+- `tree` (str, optional): Newick tree string
+- `weight` (float): Tree weight
+- `rooted` (bool): Whether tree is rooted
+- `name` (str): Tree name
+- `data` (class): NodeData class or subclass
+- `values_are_support` (bool): Whether branch values represent support
+- `max_support` (float): Maximum support value
+
+**Attributes:**
+- `root` (Node): Root node of the tree
+- `weight` (float): Tree weight
+- `rooted` (bool): Whether tree is rooted
+- `name` (str): Tree name
+
+**Methods:**
+
+#### get_terminals()
+
+```python
+tree.get_terminals()
+```
+
+Return a list of all terminal (leaf) nodes.
+
+**Returns:**
+- list: List of terminal node IDs
+
+#### is_monophyletic()
+
+```python
+tree.is_monophyletic(taxon_list)
+```
+
+Check if a list of taxa forms a monophyletic group.
+
+**Parameters:**
+- `taxon_list` (list): List of taxon names
+
+**Returns:**
+- bool: True if monophyletic, False otherwise
+
+#### to_string()
+
+```python
+tree.to_string(support_as_branchlengths=False, branchlengths_only=False,
+               plain=False, ladderize=None, explicit_values=False)
+```
+
+Return a Newick string representation of the tree.
+
+**Parameters:**
+- `support_as_branchlengths` (bool): Use support values as branch lengths
+- `branchlengths_only` (bool): Only include branch lengths
+- `plain` (bool): Plain format without support/branch lengths
+- `ladderize` (str, optional): Ladderize tree ('left' or 'right')
+- `explicit_values` (bool): Include explicit support values
+
+**Returns:**
+- str: Newick format string
+
+## NodeData Class
+
+### Bio.Nexus.Trees.NodeData
+
+```python
+class NodeData(taxon=None, branchlength=0.0, support=None, comment=None)
+```
+
+Store tree-relevant data associated with nodes (branches or OTUs).
+
+**Parameters:**
+- `taxon` (str, optional): Taxon name for terminal nodes
+- `branchlength` (float): Branch length
+- `support` (float, optional): Support value (e.g., bootstrap)
+- `comment` (str, optional): Node comment
+
+**Attributes:**
+- `taxon` (str): Taxon name
+- `branchlength` (float): Branch length
+- `support` (float): Support value
+- `comment` (str): Comment text
+
+## Utility Functions
+
+### combine()
+
+```python
+Bio.Nexus.Nexus.combine(matrices)
+```
+
+Combine matrices and return a new nexus instance.
+
+**Parameters:**
+- `matrices` (list): List of tuples (name, nexus-instance)
+
+**Returns:**
+- Nexus: Combined matrix with prefixed character sets and taxon sets
+
+**Example:**
+```python
+from Bio.Nexus import Nexus
+nex1 = Nexus.Nexus('gene1.nex')
+nex2 = Nexus.Nexus('gene2.nex')
+combined = Nexus.combine([('gene1', nex1), ('gene2', nex2)])
+```
+
+### safename()
+
+```python
+Bio.Nexus.Nexus.safename(name, mrbayes=False)
+```
+
+Return a taxon identifier according to NEXUS standard.
+
+**Parameters:**
+- `name` (str): Taxon name to format
+- `mrbayes` (bool): Format for MrBayes (no quotes, whitespace, or punctuation)
+
+**Returns:**
+- str: Safely formatted taxon name
+
+**Description:**
+Wraps quotes around names with punctuation or whitespace, and doubles single quotes.
+
+## Exceptions
+
+### NexusError
+
+```python
+class NexusError(Exception)
+```
+
+Exception class for NEXUS-related errors.
+
+### TreeError
+
+```python
+class TreeError(Exception)
+```
+
+Exception class for Tree-related errors.
+
+## Example Usage
+
+### Reading a NEXUS File
+
+```python
+from Bio.Nexus import Nexus
+
+# Parse a NEXUS file
+nex = Nexus.Nexus('example.nex')
+
+# Access basic information
+print(f"Number of taxa: {nex.ntax}")
+print(f"Number of characters: {nex.nchar}")
+print(f"Taxa: {nex.taxlabels}")
+
+# Access sequence matrix
+for taxon, sequence in nex.matrix.items():
+    print(f"{taxon}: {sequence}")
+
+# Access trees
+for tree in nex.trees:
+    print(f"Tree: {tree.name}")
+    print(tree.to_string())
+```
+
+### Working with Trees
+
+```python
+from Bio.Nexus import Trees
+
+# Parse a Newick tree string
+tree_string = "(A:0.1,B:0.2,(C:0.3,D:0.4):0.5);"
+tree = Trees.Tree(tree_string)
+
+# Get terminal nodes
+terminals = tree.get_terminals()
+print(f"Terminal nodes: {terminals}")
+
+# Check monophyly
+is_mono = tree.is_monophyletic(['C', 'D'])
+print(f"C and D monophyletic: {is_mono}")
+
+# Export as Newick
+newick = tree.to_string()
+print(newick)
+```
+
+### Combining Multiple Alignments
+
+```python
+from Bio.Nexus import Nexus
+
+# Read multiple NEXUS files
+nex1 = Nexus.Nexus('alignment1.nex')
+nex2 = Nexus.Nexus('alignment2.nex')
+nex3 = Nexus.Nexus('alignment3.nex')
+
+# Combine them
+combined = Nexus.combine([
+    ('gene1', nex1),
+    ('gene2', nex2),
+    ('gene3', nex3)
+])
+
+# Export combined alignment
+with open('combined.nex', 'w') as f:
+    f.write(combined.write())
+```

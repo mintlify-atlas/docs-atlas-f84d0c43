@@ -1,0 +1,335 @@
+---
+title: Pairwise Sequence Alignment
+description: Using PairwiseAligner for global and local sequence alignments
+---
+
+The `PairwiseAligner` class in `Bio.Align` provides fast, flexible pairwise sequence alignment with extensive control over scoring parameters.
+
+## Basic Usage
+
+Create a `PairwiseAligner` object and perform alignments:
+
+```python
+from Bio import Align
+
+aligner = Align.PairwiseAligner()
+aligner.match_score = 1.0
+aligner.mismatch_score = 0.0
+aligner.gap_score = -1.0
+
+target = "GAACTTT"
+query = "GATTT"
+
+# Get alignment score
+score = aligner.score(target, query)
+print(f"Score: {score}")
+
+# Get alignments
+alignments = aligner.align(target, query)
+for alignment in alignments:
+    print(alignment)
+```
+
+Output:
+```
+target            0 GAACTTT 7
+                  0 ||--|||  7
+query             0 GA--TTT 5
+```
+
+## Alignment Modes
+
+### Global Alignment
+
+Global alignment (Needleman-Wunsch) aligns sequences over their entire length:
+
+```python
+aligner = Align.PairwiseAligner()
+aligner.mode = "global"  # default
+aligner.match_score = 2.0
+aligner.mismatch_score = -1.0
+aligner.gap_score = -0.5
+
+alignments = aligner.align("ACCGT", "ACG")
+for alignment in alignments:
+    print(alignment)
+```
+
+### Local Alignment
+
+Local alignment (Smith-Waterman) finds the best-scoring subsequence alignment:
+
+```python
+aligner.mode = "local"
+
+target = "AGAACTC"
+query = "GAACT"
+
+alignments = aligner.align(target, query)
+for alignment in alignments:
+    print(alignment)
+```
+
+Output:
+```
+target            1 GAACT 6
+                  0 ||||| 5
+query             0 GAACT 5
+```
+
+## Scoring Parameters
+
+### Match and Mismatch Scores
+
+```python
+aligner = Align.PairwiseAligner()
+aligner.match_score = 1.0
+aligner.mismatch_score = -2.0
+
+score = aligner.score("ACGT", "ACAT")
+print(score)  # 1.0 (3 matches - 1 mismatch * 2)
+```
+
+### Substitution Matrices
+
+For protein alignments, use substitution matrices like BLOSUM62:
+
+```python
+from Bio.Align import substitution_matrices
+
+aligner = Align.PairwiseAligner()
+matrix = substitution_matrices.load("BLOSUM62")
+aligner.substitution_matrix = matrix
+aligner.open_gap_score = -10
+aligner.extend_gap_score = -0.5
+
+alignments = aligner.align("KEVLA", "EVL")
+for alignment in alignments:
+    print(alignment)
+```
+
+### Wildcards
+
+Specify a wildcard character for unknown residues:
+
+```python
+aligner = Align.PairwiseAligner()
+aligner.match_score = 5.0
+aligner.mismatch_score = -4.0
+aligner.wildcard = "?"
+
+score = aligner.score("ACGT", "AC?T")
+print(score)  # Wildcard gets score of 0
+```
+
+## Gap Scoring
+
+### Simple Gap Penalties
+
+```python
+aligner = Align.PairwiseAligner()
+aligner.gap_score = -2.5  # Same penalty for all gaps
+```
+
+### Affine Gap Penalties
+
+Affine gap penalties use different scores for opening and extending gaps:
+
+```python
+aligner = Align.PairwiseAligner()
+aligner.open_gap_score = -10.0
+aligner.extend_gap_score = -0.5
+
+# Total gap penalty = open + (length - 1) * extend
+# For a gap of length 3: -10.0 + 2 * (-0.5) = -11.0
+```
+
+### Position-Specific Gap Penalties
+
+Different penalties for gaps in different positions:
+
+```python
+aligner = Align.PairwiseAligner()
+
+# Internal gaps
+aligner.open_internal_gap_score = -10.0
+aligner.extend_internal_gap_score = -0.5
+
+# End gaps (left)
+aligner.open_left_gap_score = -2.0
+aligner.extend_left_gap_score = -1.0
+
+# End gaps (right)
+aligner.open_right_gap_score = -2.0
+aligner.extend_right_gap_score = -1.0
+```
+
+### Custom Gap Functions
+
+For maximum control, define custom gap scoring functions:
+
+```python
+def my_gap_score(start, length):
+    """Disallow deletion after position 2."""
+    if start == 2:
+        return -1000
+    return -1 * length
+
+aligner = Align.PairwiseAligner()
+aligner.deletion_score = my_gap_score
+
+alignments = aligner.align("AACTT", "AATT")
+for alignment in alignments:
+    print(alignment)
+```
+
+## Alignment Properties
+
+### Accessing Alignment Information
+
+```python
+aligner = Align.PairwiseAligner()
+alignments = aligner.align("GAACTTT", "GATTT")
+alignment = alignments[0]
+
+# Alignment score
+print(f"Score: {alignment.score}")
+
+# Aligned sequences
+print(f"Target: {alignment.target}")
+print(f"Query: {alignment.query}")
+
+# Sequence coordinates
+print(f"Coordinates:\n{alignment.coordinates}")
+
+# Alignment length (including gaps)
+print(f"Length: {alignment.length}")
+
+# Aligned regions
+print(f"Aligned: {alignment.aligned}")
+```
+
+### Using Coordinates
+
+Alignments store coordinates defining aligned regions:
+
+```python
+alignment.coordinates
+# array([[0, 2, 4, 7],    # target positions
+#        [0, 2, 2, 5]])   # query positions
+```
+
+This shows:
+- `target[0:2]` aligned to `query[0:2]`
+- `target[2:4]` aligned to gap (query position stays at 2)
+- `target[4:7]` aligned to `query[2:5]`
+
+## Predefined Scoring Schemes
+
+Use predefined schemes matching popular tools:
+
+```python
+# BLASTN-style scoring
+aligner = Align.PairwiseAligner(scoring="blastn")
+print(aligner)
+
+# MegaBLAST-style scoring
+aligner = Align.PairwiseAligner(scoring="megablast")
+
+# BLASTP-style scoring (for proteins)
+aligner = Align.PairwiseAligner(scoring="blastp")
+```
+
+## Reverse Strand Alignment
+
+Align query to the reverse strand of target:
+
+```python
+from Bio.Seq import reverse_complement
+
+aligner = Align.PairwiseAligner()
+target = "AAAACCC"
+query = "AACC"
+
+# Forward strand
+score_fwd = aligner.score(target, query)
+
+# Reverse strand
+score_rev = aligner.score(target, reverse_complement(query), strand="-")
+
+print(f"Forward: {score_fwd}, Reverse: {score_rev}")
+```
+
+## Iterating Over Alignments
+
+The `align()` method returns an iterator over all optimal alignments:
+
+```python
+aligner = Align.PairwiseAligner()
+alignments = aligner.align("AAACAAA", "AAAGAAA")
+
+# Check number of alignments
+print(f"Found {len(alignments)} alignments")
+
+# Access by index
+first = alignments[0]
+last = alignments[-1]
+
+# Iterate
+for i, alignment in enumerate(alignments):
+    print(f"Alignment {i + 1}:")
+    print(alignment)
+```
+
+## Algorithm Selection
+
+The aligner automatically selects the appropriate algorithm:
+
+```python
+aligner = Align.PairwiseAligner()
+aligner.mode = "global"
+
+print(f"Algorithm: {aligner.algorithm}")
+# Output: Needleman-Wunsch or Gotoh (depending on gap scoring)
+```
+
+Available algorithms:
+- **Needleman-Wunsch**: Global alignment
+- **Smith-Waterman**: Local alignment
+- **Gotoh**: Affine gap penalties
+- **Waterman-Smith-Beyer**: General gap functions
+
+## Example: Protein Alignment
+
+Complete example aligning protein sequences:
+
+```python
+from Bio import Align
+from Bio.Align import substitution_matrices
+
+# Load BLOSUM62 matrix
+matrix = substitution_matrices.load("BLOSUM62")
+
+# Configure aligner
+aligner = Align.PairwiseAligner()
+aligner.mode = "global"
+aligner.substitution_matrix = matrix
+aligner.open_gap_score = -11
+aligner.extend_gap_score = -1
+
+# Align sequences
+seq1 = "LSPADKTNVKAAW"
+seq2 = "PEEKSAV"
+
+alignments = aligner.align(seq1, seq2)
+print(f"Found {len(alignments)} alignment(s)")
+print(f"Score: {alignments.score}")
+print(alignments[0])
+```
+
+## Performance Tips
+
+- Use `score()` instead of `align()` if you only need the score
+- Set appropriate `epsilon` for floating-point comparison precision
+- For very long sequences, consider using external tools
+- The C implementation is much faster than Python implementations

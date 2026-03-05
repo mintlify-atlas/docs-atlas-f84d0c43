@@ -1,0 +1,402 @@
+---
+title: Indexing Large Files
+description: Using index() and to_dict() for random access to sequence files
+---
+
+## Why Index Sequence Files?
+
+When working with large sequence files (millions of records), loading everything into memory isn't practical. Indexing provides **dictionary-like random access** to sequence records without loading the entire file.
+
+## Three Indexing Approaches
+
+`Bio.SeqIO` offers three methods with different trade-offs (from `Bio/SeqIO/__init__.py:693`):
+
+1. **`to_dict()`** - Most flexible, highest memory usage
+2. **`index()`** - Good balance of speed and memory efficiency  
+3. **`index_db()`** - Lowest memory usage, stores index on disk
+
+## to_dict() - In-Memory Dictionary
+
+### Basic Usage
+
+Creates a standard Python dictionary with all `SeqRecord` objects in memory (from `Bio/SeqIO/__init__.py:728`):
+
+```python
+from Bio import SeqIO
+
+orchid_dict = SeqIO.to_dict(SeqIO.parse("ls_orchid.gbk", "genbank"))
+
+print(len(orchid_dict))  # 94
+print(list(orchid_dict.keys())[:3])  # ['Z78533.1', 'Z78532.1', ...]
+
+# Access any record by ID
+record = orchid_dict["Z78475.1"]
+print(record.description)
+# Output: P.supardii 5.8S rRNA gene and ITS1 and ITS2 DNA
+```
+
+### Custom Dictionary Keys
+
+Use the `key_function` parameter to customize keys (from `Bio/SeqIO/__init__.py:728`):
+
+```python
+from Bio import SeqIO
+
+def get_accession(record):
+    """Extract accession from FASTA identifier.
+    
+    e.g. 'gi|2765613|emb|Z78488.1|PTZ78488' -> 'Z78488.1'
+    """
+    parts = record.id.split("|")
+    return parts[3]
+
+orchid_dict = SeqIO.to_dict(
+    SeqIO.parse("ls_orchid.fasta", "fasta"),
+    key_function=get_accession
+)
+
+print(list(orchid_dict.keys())[:3])
+# Output: ['Z78533.1', 'Z78532.1', 'Z78531.1']
+```
+
+### Using Sequence Checksums as Keys
+
+Use SEGUID checksums for unique sequence identifiers:
+
+```python
+from Bio import SeqIO
+from Bio.SeqUtils.CheckSum import seguid
+
+seguid_dict = SeqIO.to_dict(
+    SeqIO.parse("ls_orchid.gbk", "genbank"),
+    lambda rec: seguid(rec.seq)
+)
+
+record = seguid_dict["MN/s0q9zDoCVEEc+k/IFwCNF2pY"]
+print(record.id)  # Z78532.1
+```
+
+### When to Use to_dict()
+
+**Advantages:**
+- Full flexibility - can modify, add, or remove records
+- Fast access after initial parsing
+- Works with any record identifier type
+
+**Disadvantages:**
+- High memory usage - stores all records in RAM
+- Slow initial parsing - must parse entire file
+- Not suitable for files > 1-2 GB
+
+## index() - Disk-Based Indexing
+
+### Basic Usage
+
+Creates a read-only dictionary-like object that parses records on demand (from `Bio/SeqIO/__init__.py:802`):
+
+```python
+from Bio import SeqIO
+
+orchid_dict = SeqIO.index("ls_orchid.gbk", "genbank")
+print(len(orchid_dict))  # 94
+
+# Access records by key
+record = orchid_dict["Z78475.1"]
+print(record.description)
+
+# Always close when done
+orchid_dict.close()
+```
+
+### Using with Context Manager
+
+```python
+from Bio import SeqIO
+
+with SeqIO.index("ls_orchid.gbk", "genbank") as orchid_dict:
+    for key in list(orchid_dict.keys())[:5]:
+        record = orchid_dict[key]
+        print(key, len(record))
+```
+
+### Custom Keys
+
+Similar to `to_dict()`, but the key function receives the identifier string, not the full `SeqRecord` (from `Bio/SeqIO/__init__.py:872`):
+
+```python
+from Bio import SeqIO
+
+def get_acc(identifier):
+    """Given identifier string, return accession.
+    
+    e.g. 'gi|2765613|emb|Z78488.1|PTZ78488' -> 'Z78488.1'
+    """
+    parts = identifier.split("|")
+    return parts[3]
+
+orchid_dict = SeqIO.index(
+    "ls_orchid.fasta",
+    "fasta",
+    key_function=get_acc
+)
+
+print(list(orchid_dict.keys())[:3])
+orchid_dict.close()
+```
+
+<Note>
+For `index()`, the key_function receives the identifier **string**, not the `SeqRecord` object. This is for performance - parsing records would defeat the purpose of indexing.
+</Note>
+
+### Getting Raw Record Data
+
+Extract the raw file bytes for a record without parsing (from `Bio/SeqIO/__init__.py:117`):
+
+```python
+from Bio import SeqIO
+
+record_dict = SeqIO.index("Fasta/f002", "fasta")
+raw_data = record_dict.get_raw("gi|1348917|gb|G26685|G26685")
+print(raw_data.decode())
+# Output: 
+# >gi|1348917|gb|G26685|G26685 human STS STS_D11734.
+# CGGAGCCAGCGAGCATATGCTGCATGAGGACCTTTCTATCTTACATTATGGCTGGGAATC
+# TTACTCTTTCATCTGATACCTTGTTCAGATTTCAAAATAGTTGTAGCCTTATCCTGGTTT
+# ...
+
+record_dict.close()
+```
+
+**Use cases for `get_raw()`:**
+- Extracting subsets of records from large files
+- Preserving exact formatting from original file
+- Formats where SeqIO writing doesn't preserve all details
+
+### BGZF Compressed Files
+
+`index()` automatically handles BGZF (Blocked GZIP) compressed files:
+
+```python
+from Bio import SeqIO
+
+# Automatically detects .bgz compression
+orchid_dict = SeqIO.index("ls_orchid.gbk.bgz", "genbank")
+print(len(orchid_dict))  # 94
+orchid_dict.close()
+```
+
+<Note>
+BGZF compression allows efficient random access. Regular gzip (.gz) files are NOT supported for indexing.
+</Note>
+
+### Supported Formats
+
+Not all formats support indexing. Sequential formats work well (from `Bio/SeqIO/__init__.py:109`):
+
+**Supported:**
+- `fasta`, `fastq`, `qual`
+- `genbank`, `embl`
+- `swiss`
+- `sff`
+- Binary formats: `twobit`
+
+**Not supported:**
+- Alignment formats: `clustal`, `phylip`, `nexus`
+- Interleaved formats
+
+### When to Use index()
+
+**Advantages:**
+- Low memory usage - only stores file positions
+- Fast access - direct file seeking
+- Works with very large files (GB to TB)
+- No separate index file needed
+
+**Disadvantages:**
+- Read-only - cannot modify records
+- Slower than `to_dict()` for repeated full-file iterations
+- File must remain open while accessing records
+
+## index_db() - SQLite Database Index
+
+### Basic Usage
+
+Stores the index in an SQLite database file for even lower memory usage (from `Bio/SeqIO/__init__.py:945`):
+
+```python
+import glob
+from Bio import SeqIO
+
+# Index multiple files together
+files = glob.glob("gbvrl*.seq")
+print(f"{len(files)} files to index")
+
+gb_vrl = SeqIO.index_db("gbvrl.idx", files, "genbank")
+print(f"{len(gb_vrl)} sequences indexed")
+
+# Access any record from any file
+record = gb_vrl["AB811634.1"]
+print(record.description)
+
+gb_vrl.close()
+```
+
+### Reusing the Index
+
+Once created, the index file can be reloaded instantly:
+
+```python
+from Bio import SeqIO
+
+# First time - takes minutes to build
+gb_vrl = SeqIO.index_db("gbvrl.idx", files, "genbank")
+
+# Later - loads in milliseconds
+gb_vrl = SeqIO.index_db("gbvrl.idx", files, "genbank")
+```
+
+### Indexing Multiple Files
+
+The key advantage of `index_db()` is indexing multiple files as a single database:
+
+```python
+from Bio import SeqIO
+
+files = ["sequences1.fasta", "sequences2.fasta", "sequences3.fasta"]
+db = SeqIO.index_db("all_sequences.idx", files, "fasta")
+
+# Access records from any file transparently
+record = db["some_sequence_id"]
+print(record.seq)
+
+db.close()
+```
+
+<Warning>
+All record IDs across all files must be unique, or you'll get errors.
+</Warning>
+
+### Getting Raw Record Data
+
+Same as `index()`, but often faster because record lengths are stored:
+
+```python
+db = SeqIO.index_db("gbvrl.idx", files, "genbank")
+raw_bytes = db.get_raw("AB811634.1")
+print(raw_bytes)
+db.close()
+```
+
+### When to Use index_db()
+
+**Advantages:**
+- Minimal memory usage (only SQLite overhead)
+- Reusable index - build once, use many times
+- Can index multiple files together
+- Fast `get_raw()` method
+
+**Disadvantages:**
+- Slower to build index initially
+- Slightly slower access than `index()`
+- Creates separate .idx file
+- Index can become stale if source files change
+
+## Comparison Table
+
+| Feature | to_dict() | index() | index_db() |
+|---------|-----------|---------|------------|
+| Memory usage | High (all records) | Low (file offsets) | Very low (SQLite) |
+| Initial speed | Slow (full parse) | Fast (scan only) | Slow (scan + DB) |
+| Access speed | Fastest | Fast | Fast |
+| Modifiable records | ✓ Yes | ✗ No | ✗ No |
+| Multiple files | ✗ No | ✗ No | ✓ Yes |
+| Reusable index | ✗ No | ✗ No | ✓ Yes |
+| File size limit | ~GB | ~TB | ~TB |
+
+## Best Practices
+
+### Choose the Right Method
+
+```python
+# Small files (<100MB) where you need flexibility
+orchid_dict = SeqIO.to_dict(SeqIO.parse("small.fasta", "fasta"))
+
+# Large files (GB) with single-file access
+orchid_dict = SeqIO.index("large.fasta", "fasta")
+
+# Very large files (GB-TB) with repeated access
+orchid_dict = SeqIO.index_db("large.idx", ["large.fasta"], "fasta")
+
+# Multiple large files
+orchid_dict = SeqIO.index_db("all.idx", file_list, "fasta")
+```
+
+### Always Close Indexes
+
+```python
+# Good - ensures cleanup
+with SeqIO.index("file.fasta", "fasta") as idx:
+    record = idx["some_id"]
+    
+# Also good - explicit close
+idx = SeqIO.index("file.fasta", "fasta")
+try:
+    record = idx["some_id"]
+finally:
+    idx.close()
+```
+
+### Check if Key Exists
+
+```python
+idx = SeqIO.index("file.fasta", "fasta")
+
+if "some_id" in idx:
+    record = idx["some_id"]
+else:
+    print("Record not found")
+
+idx.close()
+```
+
+### Iterate Over Index
+
+```python
+with SeqIO.index("file.fasta", "fasta") as idx:
+    # Get all keys
+    for key in idx:
+        print(key)
+    
+    # Iterate over records (parses on demand)
+    for key in idx:
+        record = idx[key]
+        print(record.id, len(record))
+```
+
+## Real-World Example: Extracting Subset
+
+Extract specific records from a huge GenBank file:
+
+```python
+from Bio import SeqIO
+
+# Index the large file
+all_records = SeqIO.index("genbank_huge.gb", "genbank")
+
+# Extract specific records
+desired_ids = ["AB811634.1", "AB811635.1", "AB811636.1"]
+
+with open("subset.gb", "w") as out_handle:
+    for acc in desired_ids:
+        if acc in all_records:
+            # Write original formatting
+            out_handle.write(all_records.get_raw(acc).decode())
+
+all_records.close()
+```
+
+## See Also
+
+- [Reading and Writing](/seqio/reading-writing) - Basic parse() and write() functions
+- [File Formats](/seqio/file-formats) - Supported formats for indexing
+- [Overview](/seqio/overview) - Introduction to Bio.SeqIO

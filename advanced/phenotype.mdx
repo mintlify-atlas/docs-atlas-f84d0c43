@@ -1,0 +1,488 @@
+---
+title: Phenotype Microarrays
+description: Analyze Phenotype Microarray data with Bio.phenotype
+---
+
+The `Bio.phenotype` module provides tools for working with Phenotype Microarray (PM) data, particularly from Biolog plates.
+
+## Requirements
+
+Bio.phenotype requires NumPy:
+
+```bash
+pip install numpy
+```
+
+## Overview
+
+Phenotype Microarrays measure cellular respiration across different growth conditions on 96-well plates. Each well contains a different carbon source, nitrogen source, or other metabolic condition.
+
+More information: [Biolog Phenotype MicroArrays](http://www.biolog.com/)
+
+## Supported Formats
+
+- **PM-JSON** - JSON format used by the opm library (read and write)
+- **PM-CSV** - CSV format from Biolog plate readers (read only)
+
+## Reading Phenotype Microarray Data
+
+### Reading JSON Format
+
+```python
+from Bio import phenotype
+
+# Read single plate from JSON
+plate = phenotype.read('plate_data.json', 'pm-json')
+
+print(f"Plate ID: {plate.id}")
+print(f"Number of wells: {len(plate)}")
+print(f"Rows: {plate.rows}")
+print(f"Columns: {plate.cols}")
+```
+
+### Reading CSV Format
+
+```python
+# Parse multiple plates from CSV
+for plate in phenotype.parse('plates_data.csv', 'pm-csv'):
+    print(f"Plate: {plate.id}")
+    print(f"Wells: {len(plate)}")
+```
+
+### Reading Multiple Records
+
+```python
+# Read all plates from a file
+plates = list(phenotype.parse('multiple_plates.json', 'pm-json'))
+
+print(f"Loaded {len(plates)} plates")
+for plate in plates:
+    print(f"  {plate.id}: {len(plate)} wells")
+```
+
+## PlateRecord Objects
+
+### Accessing Wells
+
+```python
+from Bio import phenotype
+
+plate = phenotype.read('plate.json', 'pm-json')
+
+# Access well by ID
+well = plate['A01']
+print(f"Well ID: {well.id}")
+print(f"Time points: {len(well)}")
+
+# Check if well exists
+if 'A05' in plate:
+    print("Well A05 is present")
+
+# Iterate over all wells
+for well in plate:
+    print(f"{well.id}: {len(well)} time points")
+```
+
+### Accessing by Row or Column
+
+```python
+# Get all wells in row A
+for well in plate.get_row('A'):
+    print(well.id)
+
+# Get all wells in column 1
+for well in plate.get_column(1):
+    print(well.id)
+
+# Get all wells in column 12
+for well in plate.get_column(12):
+    print(well.id)
+```
+
+### Matrix-style Indexing
+
+```python
+# Get entire row (0-indexed)
+row_b = plate[1]  # Row B (index 1)
+print(f"Row B has {len(row_b)} wells")
+
+# Get entire column
+col_2 = plate[:, 1]  # Column 2 (index 1)
+print(f"Column 2 has {len(col_2)} wells")
+
+# Get specific well
+well = plate[1, 2]  # Row B, Column 3 (B03)
+print(f"Well: {well.id}")
+
+# Slice rows and columns
+subset = plate[0:2, 0:4]  # First 2 rows, first 4 columns
+print(f"Subset has {len(subset)} wells")
+```
+
+## WellRecord Objects
+
+### Accessing Time Series Data
+
+```python
+plate = phenotype.read('plate.json', 'pm-json')
+well = plate['A10']
+
+print(f"Well ID: {well.id}")
+print(f"Number of time points: {len(well)}")
+print(f"Min signal: {well.min} at time {well.min_time}")
+print(f"Max signal: {well.max} at time {well.max_time}")
+
+# Access signal values
+for time, signal in well:
+    print(f"Time {time}h: Signal {signal}")
+
+# Get signal at specific time
+signal_dict = dict(well)
+signal_at_24h = signal_dict.get(24.0)
+if signal_at_24h:
+    print(f"Signal at 24h: {signal_at_24h}")
+```
+
+### Well Statistics
+
+```python
+well = plate['A05']
+
+# Get basic statistics
+print(f"Minimum signal: {well.min}")
+print(f"Maximum signal: {well.max}")
+print(f"Average signal: {well.average}")
+print(f"Time of max: {well.max_time}h")
+print(f"Time of min: {well.min_time}h")
+```
+
+## Plate Operations
+
+### Subtracting Control Wells
+
+```python
+# Subtract control well from all wells (usually A01)
+control_subtracted = plate.subtract_control()
+
+# Subtract specific control well
+control_subtracted = plate.subtract_control('A02')
+
+# Subtract average of multiple control wells
+control_subtracted = plate.subtract_control(wells=['A01', 'A02'])
+
+print(f"Original plate: {plate.id}")
+print(f"Control-subtracted: {control_subtracted.id}")
+```
+
+### Plate Arithmetic
+
+```python
+# Add plates (adds well signals)
+plate1 = phenotype.read('plate1.json', 'pm-json')
+plate2 = phenotype.read('plate2.json', 'pm-json')
+
+plate_sum = plate1 + plate2
+print(f"Sum plate ID: {plate_sum.id}")  # Keeps ID from plate1
+
+# Subtract plates
+plate_diff = plate1 - plate2
+
+# Compare plates
+if plate1 == plate2:
+    print("Plates are identical")
+```
+
+## Growth Curve Fitting
+
+### Fit Growth Models
+
+```python
+from Bio import phenotype
+import json
+
+# Read plate with time-course data
+with open('plate.json') as handle:
+    p = json.load(handle)
+
+times = p['measurements']['Hour']
+well = phenotype.phen_micro.WellRecord(
+    'A10',
+    signals={times[i]: p['measurements']['A10'][i] for i in range(len(times))}
+)
+
+# Fit logistic growth model
+well.fit(['logistic'])
+
+if hasattr(well, 'model'):
+    print(f"Model: {well.model}")
+    print(f"Lag time: {well.lag:.2f}h")
+    print(f"Max growth rate: {well.v:.2f}")
+    print(f"Plateau: {well.y0:.2f}")
+```
+
+### Available Growth Models
+
+The `fit()` method supports various growth models:
+
+```python
+# Fit multiple models and compare
+well.fit(['logistic', 'gompertz', 'richards'])
+
+# Access fitted parameters
+if hasattr(well, 'model'):
+    print(f"Best model: {well.model}")
+```
+
+## Writing Phenotype Data
+
+### Write to JSON Format
+
+```python
+from Bio import phenotype
+
+# Read plates
+plates = list(phenotype.parse('input.csv', 'pm-csv'))
+
+# Write to JSON
+num_written = phenotype.write(plates, 'output.json', 'pm-json')
+print(f"Wrote {num_written} plates")
+
+# Write single plate
+plate = phenotype.read('input.json', 'pm-json')
+with open('output.json', 'w') as handle:
+    phenotype.write([plate], handle, 'pm-json')
+```
+
+## Working with Metadata
+
+### Accessing Plate Qualifiers
+
+```python
+plate = phenotype.read('plate.json', 'pm-json')
+
+# Access metadata
+if hasattr(plate, 'qualifiers'):
+    qualifiers = plate.qualifiers
+    
+    # CSV data section
+    if 'csv_data' in qualifiers:
+        csv_data = qualifiers['csv_data']
+        print(f"Plate Type: {csv_data.get('Plate Type')}")
+        print(f"Strain: {csv_data.get('Strain Name')}")
+        print(f"Setup Time: {csv_data.get('Setup Time')}")
+```
+
+### Setting Metadata
+
+```python
+# Create plate with metadata
+plate = phenotype.phen_micro.PlateRecord('PM01')
+
+plate.qualifiers = {
+    'csv_data': {
+        'Plate Type': 'PM01',
+        'Strain Name': 'Test Strain',
+        'Sample Number': '1'
+    }
+}
+```
+
+## Analyzing Growth Phenotypes
+
+### Compare Growth Across Conditions
+
+```python
+plate = phenotype.read('plate.json', 'pm-json')
+
+# Find wells with highest maximum signal
+well_maxes = {}
+for well in plate:
+    well_maxes[well.id] = well.max
+
+# Sort by maximum signal
+top_wells = sorted(well_maxes.items(), key=lambda x: x[1], reverse=True)[:10]
+
+print("Top 10 wells by maximum growth:")
+for well_id, max_signal in top_wells:
+    print(f"  {well_id}: {max_signal:.2f}")
+```
+
+### Calculate Growth Parameters
+
+```python
+def calculate_growth_rate(well):
+    """Calculate maximum growth rate from time series."""
+    signals = list(well)
+    max_rate = 0.0
+    
+    for i in range(1, len(signals)):
+        time_diff = signals[i][0] - signals[i-1][0]
+        signal_diff = signals[i][1] - signals[i-1][1]
+        
+        if time_diff > 0:
+            rate = signal_diff / time_diff
+            max_rate = max(max_rate, rate)
+    
+    return max_rate
+
+# Calculate for all wells
+for well in plate:
+    rate = calculate_growth_rate(well)
+    print(f"{well.id}: Max growth rate = {rate:.3f}")
+```
+
+### Identify Growth vs No-Growth
+
+```python
+def classify_growth(well, threshold=50.0):
+    """Classify well as growth or no-growth based on max signal."""
+    return "Growth" if well.max >= threshold else "No Growth"
+
+# Classify all wells
+growth_wells = []
+no_growth_wells = []
+
+for well in plate:
+    if classify_growth(well) == "Growth":
+        growth_wells.append(well.id)
+    else:
+        no_growth_wells.append(well.id)
+
+print(f"Growth: {len(growth_wells)} wells")
+print(f"No growth: {len(no_growth_wells)} wells")
+```
+
+## Integration with Analysis Tools
+
+### Export to NumPy Array
+
+```python
+import numpy as np
+
+plate = phenotype.read('plate.json', 'pm-json')
+
+# Extract all time points
+time_points = sorted(set(
+    time for well in plate for time, _ in well
+))
+
+# Create matrix: rows=wells, columns=time points
+matrix = np.zeros((len(plate), len(time_points)))
+
+for well_idx, well in enumerate(plate):
+    signal_dict = dict(well)
+    for time_idx, time in enumerate(time_points):
+        matrix[well_idx, time_idx] = signal_dict.get(time, 0.0)
+
+print(f"Matrix shape: {matrix.shape}")
+print(f"Wells: {matrix.shape[0]}, Time points: {matrix.shape[1]}")
+```
+
+### Create Summary Statistics
+
+```python
+import numpy as np
+
+def summarize_plate(plate):
+    """Generate summary statistics for a plate."""
+    maxes = [well.max for well in plate]
+    mins = [well.min for well in plate]
+    avgs = [well.average for well in plate]
+    
+    return {
+        'n_wells': len(plate),
+        'mean_max': np.mean(maxes),
+        'std_max': np.std(maxes),
+        'mean_min': np.mean(mins),
+        'mean_avg': np.mean(avgs),
+        'n_growth': sum(1 for m in maxes if m > 50)
+    }
+
+# Summarize plate
+stats = summarize_plate(plate)
+for key, value in stats.items():
+    print(f"{key}: {value:.2f}" if isinstance(value, float) else f"{key}: {value}")
+```
+
+## Common Use Cases
+
+### Compare Strains on Same Plate Type
+
+```python
+# Read plates for different strains
+strain1 = phenotype.read('strain1_PM01.json', 'pm-json')
+strain2 = phenotype.read('strain2_PM01.json', 'pm-json')
+
+# Compare specific wells
+for well_id in ['A02', 'A05', 'B03']:
+    s1_max = strain1[well_id].max
+    s2_max = strain2[well_id].max
+    
+    print(f"\nWell {well_id}:")
+    print(f"  Strain 1: {s1_max:.2f}")
+    print(f"  Strain 2: {s2_max:.2f}")
+    print(f"  Difference: {s2_max - s1_max:.2f}")
+```
+
+### Replicate Analysis
+
+```python
+# Average replicates
+rep1 = phenotype.read('replicate1.json', 'pm-json')
+rep2 = phenotype.read('replicate2.json', 'pm-json')
+rep3 = phenotype.read('replicate3.json', 'pm-json')
+
+# Average signals
+average_plate = (rep1 + rep2 + rep3) / 3  # Custom implementation needed
+```
+
+## Error Handling
+
+```python
+from Bio import phenotype
+
+try:
+    # This will raise ValueError if file contains multiple plates
+    plate = phenotype.read('multiple_plates.csv', 'pm-csv')
+except ValueError as e:
+    print(f"Error: {e}")
+    # Use parse() instead for multiple plates
+    plates = list(phenotype.parse('multiple_plates.csv', 'pm-csv'))
+    plate = plates[0]  # Get first plate
+
+try:
+    well = plate['Z99']  # Invalid well ID
+except KeyError:
+    print("Well not found")
+```
+
+## Best Practices
+
+1. **Use control wells** - Subtract background from control wells (usually A01)
+2. **Validate time series** - Ensure time points are consistent across wells
+3. **Check data quality** - Look for outliers or technical artifacts
+4. **Normalize data** - Account for differences in initial cell density
+5. **Use replicates** - Average multiple technical replicates for robustness
+6. **Document conditions** - Store experimental metadata in qualifiers
+7. **Export to JSON** - JSON format preserves all metadata
+
+## Phenotype Microarray Plate Types
+
+Common PM plate types from Biolog:
+
+- **PM01-PM10** - Carbon sources
+- **PM11-PM20** - Nitrogen, phosphorus, sulfur sources
+- **PM-M** - Mammalian cell plates
+
+Each plate type has different substrates in each well. Refer to Biolog documentation for well contents.
+
+## Related Modules
+
+- [NumPy](https://numpy.org/) - Numerical analysis
+- [Matplotlib](https://matplotlib.org/) - Plotting growth curves
+- [Pandas](https://pandas.pydata.org/) - Data analysis
+
+## External Resources
+
+- [Biolog Inc.](http://www.biolog.com/) - Phenotype MicroArray technology
+- [opm R package](https://www.dsmz.de/research/microorganisms/projects/analysis-of-omnilog-phenotype-microarray-data.html) - Analysis tools

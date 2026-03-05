@@ -1,0 +1,379 @@
+---
+title: Bio.Graphics.GenomeDiagram
+description: Circular and linear genome diagram generation
+icon: chart-simple
+---
+
+The `Bio.Graphics.GenomeDiagram` module provides tools for creating publication-quality circular and linear genome diagrams using ReportLab.
+
+## Overview
+
+GenomeDiagram creates diagrams showing genome features, graphs, and comparisons. It was designed for microbial genomes but works with any sequence data.
+
+```python
+from Bio.Graphics import GenomeDiagram
+from Bio import SeqIO
+
+# Create a diagram
+gdd = GenomeDiagram.Diagram("My Diagram")
+
+# Add a track
+track = gdd.new_track(1, greytrack=True, name="Features")
+
+# Add features
+feature_set = track.new_set()
+for feature in record.features:
+    feature_set.add_feature(feature, color="blue")
+
+# Draw and save
+gdd.draw(format="circular", circular=True, pagesize='A4')
+gdd.write("genome_diagram.pdf", "PDF")
+```
+
+## Core Classes
+
+### Diagram
+
+The main container for a genome diagram.
+
+#### `Diagram()`
+
+```python
+Diagram(
+    name: str | None = None,
+    format: str = "circular",
+    pagesize: str = "A3",
+    orientation: str = "landscape",
+    x: float = 0.05,
+    y: float = 0.05,
+    xl: float | None = None,
+    xr: float | None = None,
+    yt: float | None = None,
+    yb: float | None = None,
+    start: int | None = None,
+    end: int | None = None,
+    tracklines: bool = False,
+    fragments: int = 10,
+    fragment_size: float | None = None,
+    track_size: float = 0.75,
+    circular: bool = True,
+    circle_core: float = 0.0
+) -> Diagram
+```
+
+**Parameters:**
+- `name` - Identifier for the diagram
+- `format` - `"circular"` or `"linear"`
+- `pagesize` - ISO page size (`"A3"`, `"A4"`, etc.) or tuple of pixels
+- `orientation` - `"landscape"` or `"portrait"`
+- `x`, `y` - Page margin proportions (0-1)
+- `xl`, `xr`, `yt`, `yb` - Individual margin proportions (override x/y)
+- `start`, `end` - Base/AA positions to draw
+- `tracklines` - Whether to draw track guidelines
+- `fragments` - Number of divisions for linear diagrams
+- `fragment_size` - Proportion of space used per fragment (0-1)
+- `track_size` - Proportion of space used per track (0-1)
+- `circular` - Whether the sequence is circular
+- `circle_core` - Proportion of radius to leave empty at center (0-1)
+
+#### Methods
+
+##### `add_track()`
+
+```python
+add_track(track: Track, track_level: int) -> None
+```
+
+Add a Track object at a specific level.
+
+##### `new_track()`
+
+```python
+new_track(track_level: int, **kwargs) -> Track
+```
+
+Create and add a new track, returning it for further manipulation.
+
+##### `del_track()`
+
+```python
+del_track(track_level: int) -> None
+```
+
+Remove a track at the specified level.
+
+##### `move_track()`
+
+```python
+move_track(from_level: int, to_level: int) -> None
+```
+
+Move a track from one level to another.
+
+##### `draw()`
+
+```python
+draw(
+    format: str | None = None,
+    pagesize: str | None = None,
+    orientation: str | None = None,
+    x: float | None = None,
+    y: float | None = None,
+    # ... other parameters override __init__ values
+) -> None
+```
+
+Draw the diagram. Parameters override initialization values.
+
+##### `write()`
+
+```python
+write(
+    filename: str = "test1.ps",
+    output: str = "PS",
+    dpi: int = 72
+) -> None
+```
+
+Write the diagram to a file.
+
+**Parameters:**
+- `filename` - Output filename or file handle
+- `output` - Format: `"PS"`, `"PDF"`, `"SVG"`, `"JPG"`, `"PNG"`, `"BMP"`, `"GIF"`, `"TIFF"`
+- `dpi` - Resolution for bitmap formats
+
+##### `write_to_string()`
+
+```python
+write_to_string(output: str = "PS", dpi: int = 72) -> bytes
+```
+
+Return the diagram as a byte string.
+
+### Track
+
+Container for features and graphs at a single level.
+
+```python
+Track(
+    name: str | None = None,
+    height: int = 1,
+    hide: bool = False,
+    greytrack: bool = False,
+    greytrack_labels: int = 5,
+    scale: bool = True,
+    scale_format: str | None = None,
+    # ... many more parameters
+) -> Track
+```
+
+**Key Attributes:**
+- `height` - Relative height compared to other tracks
+- `name` - Track name
+- `hide` - Whether to draw the track
+- `greytrack` - Draw grey background
+- `greytrack_labels` - Number of labels on grey track
+- `scale` - Draw scale on track
+- `scale_format` - `None` for numbers, `"SInt"` for SI units (Kbp, Mbp)
+
+#### Methods
+
+##### `new_set()`
+
+```python
+new_set(set_type: str = "feature", **kwargs) -> FeatureSet | GraphSet
+```
+
+Create and return a new FeatureSet or GraphSet.
+
+**Parameters:**
+- `set_type` - `"feature"` or `"graph"`
+
+### FeatureSet
+
+Container for genomic features on a track.
+
+#### Methods
+
+##### `add_feature()`
+
+```python
+add_feature(
+    feature: SeqFeature,
+    color: Color | None = None,
+    sigil: str | None = None,
+    label: bool = False,
+    # ... more parameters
+) -> None
+```
+
+Add a Bio.SeqFeature to the set.
+
+**Parameters:**
+- `feature` - SeqFeature object
+- `color` - Feature color (ReportLab Color)
+- `sigil` - `"BOX"` or `"ARROW"`
+- `label` - Whether to show label
+
+### Feature
+
+Wrapper for Bio.SeqFeature with drawing information.
+
+```python
+Feature(
+    parent: FeatureSet | None = None,
+    feature_id: str | None = None,
+    feature: SeqFeature | None = None,
+    color: Color = colors.lightgreen,
+    label: bool = False,
+    border: Color | None | False = None
+) -> Feature
+```
+
+**Attributes:**
+- `color` - Feature fill color
+- `border` - Border color (`None` = same as fill, `False` = no border)
+- `sigil` - `"BOX"` or `"ARROW"`
+- `label` - Whether to display label
+- `label_angle` - Label rotation angle (degrees)
+- `label_position` - `"start"`, `"middle"`, or `"end"`
+- `arrowhead_length` - Arrow head length relative to box height
+- `arrowshaft_height` - Arrow shaft height relative to box height
+
+### GraphSet
+
+Container for graph data on a track.
+
+#### Methods
+
+##### `new_graph()`
+
+```python
+new_graph(
+    data: list,
+    graph_type: str = "line",
+    **kwargs
+) -> GraphData
+```
+
+Create a new graph.
+
+**Parameters:**
+- `data` - List of (position, value) tuples
+- `graph_type` - `"line"`, `"bar"`, or `"heat"`
+
+### GraphData
+
+Represents graph data for plotting.
+
+```python
+GraphData(
+    data: list | None = None,
+    style: str = "line",
+    color: Color | None = None,
+    # ... more parameters
+) -> GraphData
+```
+
+**Attributes:**
+- `data` - List of (position, value) tuples
+- `style` - `"line"`, `"bar"`, or `"heat"`
+- `color` - Graph color
+- `center` - Center value for graph
+
+### CrossLink
+
+Represents links between features on different tracks.
+
+```python
+CrossLink(
+    feature1: tuple,
+    feature2: tuple,
+    color: Color | None = None,
+    border: Color | None = None,
+    flip: bool = False
+) -> CrossLink
+```
+
+**Parameters:**
+- `feature1`, `feature2` - `(track, feature_set, feature)` tuples
+- `color` - Link fill color
+- `border` - Link border color
+- `flip` - Flip the link orientation
+
+### ColorTranslator
+
+Utility for converting color specifications.
+
+```python
+ColorTranslator() -> ColorTranslator
+```
+
+#### Methods
+
+##### `translate()`
+
+Convert various color formats to ReportLab Color objects.
+
+## Example Usage
+
+### Circular Genome Diagram
+
+```python
+from Bio.Graphics import GenomeDiagram
+from Bio import SeqIO
+from reportlab.lib import colors
+
+# Load sequence
+record = SeqIO.read("genome.gbk", "genbank")
+
+# Create diagram
+gdd = GenomeDiagram.Diagram("Circular Genome")
+
+# Add track with features
+track = gdd.new_track(1, greytrack=True, name="CDS")
+feature_set = track.new_set()
+
+for feature in record.features:
+    if feature.type == "CDS":
+        if feature.strand == 1:
+            color = colors.blue
+        else:
+            color = colors.red
+        feature_set.add_feature(feature, color=color, sigil="ARROW")
+
+# Draw and save
+gdd.draw(format="circular", circular=True, pagesize='A4', 
+         circle_core=0.5)
+gdd.write("circular_genome.pdf", "PDF")
+```
+
+### Linear Diagram with Graph
+
+```python
+from Bio.Graphics import GenomeDiagram
+
+# Create diagram
+gdd = GenomeDiagram.Diagram("Linear Genome")
+
+# Add feature track
+feature_track = gdd.new_track(1, greytrack=True)
+feature_set = feature_track.new_set()
+
+# Add graph track
+graph_track = gdd.new_track(2, greytrack=False)
+graph_set = graph_track.new_set("graph")
+
+# Create GC content graph
+data = [(i, gc_content[i]) for i in range(len(record))]
+graph_set.new_graph(data, "line", color=colors.green)
+
+# Draw linear
+gdd.draw(format="linear", pagesize='A4', fragments=4)
+gdd.write("linear_genome.pdf", "PDF")
+```
+
+## See Also
+
+- [Bio.SeqFeature](/api/seqfeature) - Feature objects
+- [Bio.SeqIO](/api/seqio) - Reading sequence files

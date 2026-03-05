@@ -1,0 +1,287 @@
+---
+title: "BLAST Searches"
+description: "Run BLAST searches and parse results using Bio.Blast.NCBIWWW and Bio.Blast.NCBIXML"
+---
+
+## Overview
+
+Biopython provides tools to run BLAST searches over the internet via NCBI's QBLAST service and parse the results. The main functions are:
+
+- `NCBIWWW.qblast()` - Run BLAST searches remotely
+- `NCBIXML.parse()` - Parse BLAST XML output
+- `NCBIXML.read()` - Parse single-query BLAST XML output
+
+## Running BLAST Online
+
+### Basic QBLAST Usage
+
+The `qblast()` function in `Bio.Blast.NCBIWWW` submits sequences to NCBI's BLAST service:
+
+```python
+from Bio.Blast import NCBIWWW
+from Bio import SeqIO
+
+# Read a sequence from a FASTA file
+record = SeqIO.read("sequence.fasta", "fasta")
+
+# Run BLASTN against the nucleotide database
+result_handle = NCBIWWW.qblast(
+    program="blastn",
+    database="nt",
+    sequence=record.seq
+)
+```
+
+### QBLAST Arguments
+
+The `qblast()` function requires three arguments:
+
+- **program** - BLAST program: `"blastn"`, `"blastp"`, `"blastx"`, `"tblastn"`, or `"tblastx"`
+- **database** - Database to search: `"nt"`, `"nr"`, `"refseq_rna"`, etc.
+- **sequence** - Query sequence as a string, FASTA format, or identifier (GI number)
+
+### Optional Parameters
+
+Common optional parameters include:
+
+```python
+result_handle = NCBIWWW.qblast(
+    program="blastp",
+    database="nr",
+    sequence=protein_seq,
+    expect=0.001,          # E-value threshold
+    hitlist_size=50,       # Number of hits to return
+    format_type="XML",     # Output format
+    entrez_query="(none)", # Entrez query to limit search
+    matrix_name="BLOSUM62" # Scoring matrix
+)
+```
+
+<Note>
+NCBI requires that you set `Blast.email` to help them contact you if there's an issue:
+
+```python
+from Bio.Blast import NCBIWWW
+NCBIWWW.email = "your.email@example.com"
+```
+</Note>
+
+### Saving BLAST Results
+
+Save the results to a file before parsing:
+
+```python
+from Bio.Blast import NCBIWWW
+
+result_handle = NCBIWWW.qblast("blastn", "nt", "8332116")
+
+# Save to file
+with open("blast_results.xml", "w") as out_file:
+    out_file.write(result_handle.read())
+
+result_handle.close()
+```
+
+## Parsing BLAST Results
+
+### Parsing XML Output
+
+Use `NCBIXML.parse()` for files with multiple queries:
+
+```python
+from Bio.Blast import NCBIXML
+
+# Parse the saved results
+with open("blast_results.xml") as result_handle:
+    blast_records = NCBIXML.parse(result_handle)
+    
+    for blast_record in blast_records:
+        print(f"Query: {blast_record.query}")
+        print(f"Number of hits: {len(blast_record.alignments)}")
+        
+        # Process each hit
+        for alignment in blast_record.alignments:
+            print(f"Hit: {alignment.title}")
+            print(f"Length: {alignment.length}")
+            
+            # Process HSPs (High-scoring Segment Pairs)
+            for hsp in alignment.hsps:
+                print(f"  E-value: {hsp.expect}")
+                print(f"  Score: {hsp.score}")
+                print(f"  Identities: {hsp.identities}/{hsp.align_length}")
+```
+
+### Single Query Results
+
+For a single query, use `NCBIXML.read()`:
+
+```python
+from Bio.Blast import NCBIXML
+
+with open("single_blast.xml") as result_handle:
+    blast_record = NCBIXML.read(result_handle)
+    
+    print(f"Query: {blast_record.query}")
+    print(f"Database: {blast_record.database}")
+    print(f"Number of hits: {len(blast_record.alignments)}")
+```
+
+## BLAST Record Objects
+
+### Record Attributes
+
+The BLAST record object contains information about the search:
+
+```python
+# Header information
+blast_record.application    # BLAST program name
+blast_record.version         # BLAST version
+blast_record.query           # Query sequence ID
+blast_record.query_letters   # Query length
+blast_record.database        # Database searched
+
+# Results
+blast_record.alignments      # List of alignments (hits)
+```
+
+### Alignment Objects
+
+Each alignment (hit) contains:
+
+```python
+alignment.title       # Hit description
+alignment.length      # Hit sequence length
+alignment.accession   # Accession number
+alignment.hsps        # List of HSPs for this hit
+```
+
+### HSP Objects
+
+High-scoring Segment Pairs (HSPs) contain alignment details:
+
+```python
+hsp.score            # Raw score
+hsp.bits             # Bit score
+hsp.expect           # E-value
+hsp.identities       # Number of identical residues
+hsp.positives        # Number of positive-scoring matches
+hsp.gaps             # Number of gaps
+hsp.align_length     # Alignment length
+hsp.query            # Query sequence in alignment
+hsp.match            # Match line (||| symbols)
+hsp.sbjct            # Subject sequence in alignment
+hsp.query_start      # Start position in query
+hsp.query_end        # End position in query
+hsp.sbjct_start      # Start position in subject
+hsp.sbjct_end        # End position in subject
+```
+
+## Filtering Results
+
+### Filter by E-value
+
+```python
+from Bio.Blast import NCBIXML
+
+e_value_threshold = 0.001
+
+with open("blast_results.xml") as result_handle:
+    blast_record = NCBIXML.read(result_handle)
+    
+    for alignment in blast_record.alignments:
+        for hsp in alignment.hsps:
+            if hsp.expect < e_value_threshold:
+                print(f"Hit: {alignment.title}")
+                print(f"E-value: {hsp.expect}")
+                print(f"Identity: {hsp.identities}/{hsp.align_length}")
+                print()
+```
+
+### Extract Top Hits
+
+```python
+from Bio.Blast import NCBIXML
+
+top_n = 5
+
+with open("blast_results.xml") as result_handle:
+    blast_record = NCBIXML.read(result_handle)
+    
+    print(f"Top {top_n} hits:")
+    for i, alignment in enumerate(blast_record.alignments[:top_n]):
+        best_hsp = alignment.hsps[0]  # HSPs are sorted by score
+        print(f"{i+1}. {alignment.title}")
+        print(f"   E-value: {best_hsp.expect}")
+        print(f"   Identity: {best_hsp.identities}/{best_hsp.align_length}")
+```
+
+## Complete Example
+
+Here's a complete workflow from sequence to results:
+
+```python
+from Bio import SeqIO
+from Bio.Blast import NCBIWWW, NCBIXML
+
+# Set email for NCBI
+NCBIWWW.email = "your.email@example.com"
+
+# Read query sequence
+record = SeqIO.read("my_sequence.fasta", "fasta")
+
+# Run BLAST search
+print("Running BLAST search...")
+result_handle = NCBIWWW.qblast(
+    program="blastn",
+    database="nt",
+    sequence=record.seq,
+    expect=0.001,
+    hitlist_size=20
+)
+
+# Save results
+with open("blast_output.xml", "w") as save_file:
+    blast_results = result_handle.read()
+    save_file.write(blast_results)
+
+result_handle.close()
+
+# Parse results
+print("\nParsing results...")
+with open("blast_output.xml") as result_handle:
+    blast_record = NCBIXML.read(result_handle)
+    
+    print(f"Query: {blast_record.query}")
+    print(f"Total hits: {len(blast_record.alignments)}\n")
+    
+    # Show top 3 hits
+    for i, alignment in enumerate(blast_record.alignments[:3]):
+        print(f"Hit {i+1}: {alignment.title[:60]}...")
+        hsp = alignment.hsps[0]
+        print(f"  Length: {alignment.length}")
+        print(f"  E-value: {hsp.expect}")
+        print(f"  Identity: {hsp.identities}/{hsp.align_length} ({100*hsp.identities/hsp.align_length:.1f}%)")
+        print(f"  Query:   {hsp.query[:60]}")
+        print(f"  Match:   {hsp.match[:60]}")
+        print(f"  Subject: {hsp.sbjct[:60]}")
+        print()
+```
+
+## NCBI Guidelines
+
+<Warning>
+When using NCBI's QBLAST service, follow these guidelines:
+
+1. **Rate limiting**: Do not contact the server more than once every 10 seconds
+2. **Polling**: Do not poll for results more than once per minute
+3. **Identification**: Always set your email address
+4. **Off-peak hours**: Run large batches between 9 PM and 5 AM Eastern Time on weekdays or on weekends
+
+The `qblast()` function automatically handles points 1 and 2.
+</Warning>
+
+## See Also
+
+- [SearchIO module](/analysis/search) - Alternative BLAST parsing with unified interface
+- [Running BLAST locally](https://biopython.org/DIST/docs/tutorial/Tutorial.html#sec:local-blast) - For better performance and custom databases
+- [NCBI BLAST documentation](https://blast.ncbi.nlm.nih.gov/doc/blast-help/) - Official BLAST documentation

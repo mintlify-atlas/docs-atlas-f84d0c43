@@ -1,0 +1,758 @@
+---
+title: 'BioSQL - SQL Database Integration'
+description: 'Store and retrieve biological sequences in relational databases'
+---
+
+## Overview
+
+BioSQL is a standardized SQL schema for storing biological sequence data in relational databases. The Biopython `BioSQL` module provides an interface to create, populate, and query BioSQL databases, making it easy to manage large collections of sequences.
+
+**Source:** `BioSQL/__init__.py:11`
+
+<Note>
+BioSQL is a separate project from Biopython. The schema and scripts are available at [biosql.org](http://www.biosql.org/).
+</Note>
+
+## Quick Start
+
+```python
+from BioSQL import BioSeqDatabase
+from Bio import SeqIO
+
+# Connect to database
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    host="localhost",
+    db="bioseqdb"
+)
+
+# Create a namespace (sub-database)
+db = server.new_database("my_sequences")
+
+# Load sequences from a file
+count = db.load(SeqIO.parse("sequences.gb", "genbank"))
+print(f"Loaded {count} sequences")
+
+# Query sequences
+record = db.lookup(accession="NC_005816")
+print(record.description)
+
+server.close()
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:28-45`
+
+## Database Connection
+
+### Supported Databases
+
+BioSQL supports multiple database backends:
+
+- **MySQL** - Using `MySQLdb` or `mysql.connector`
+- **PostgreSQL** - Using `psycopg2`
+- **SQLite** - Using `sqlite3`
+
+**Source:** `BioSQL/BioSeqDatabase.py:28-46`
+
+### Connecting to MySQL
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="my_password",
+    host="localhost",
+    db="biosql_database"
+)
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:28-45`
+
+### Connecting to PostgreSQL
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="psycopg2",
+    user="postgres",
+    password="my_password",
+    host="localhost",
+    database="biosql_database"
+)
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:64-88`
+
+### Connecting to SQLite
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="sqlite3",
+    database="biosql.db"
+)
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:105-106`
+
+<Note>
+SQLite stores the entire database in a single file, making it ideal for smaller datasets and testing.
+</Note>
+
+### Parameter Names
+
+Different drivers use different parameter names:
+
+- **MySQLdb:** `db`, `passwd`
+- **PostgreSQL/SQLite:** `database`, `password`
+- **All:** `user`, `host`
+
+Biopython handles these differences automatically.
+
+**Source:** `BioSQL/BioSeqDatabase.py:69-86`
+
+## Database Server
+
+### DBServer Object
+
+The `DBServer` object represents the database connection and provides access to namespaces:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    host="localhost",
+    db="biosql"
+)
+
+# List all namespaces (sub-databases)
+for name in server:
+    print(name)
+
+# Get number of namespaces
+print(f"Total namespaces: {len(server)}")
+
+# Check if namespace exists
+if "genbank" in server:
+    print("GenBank namespace exists")
+
+# Access a namespace
+db = server["genbank"]
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:155-227`
+
+### Creating Namespaces
+
+Namespaces (sub-databases) organize sequences:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+# Create a new namespace
+db = server.new_database(
+    db_name="my_proteins",
+    authority="NCBI",
+    description="Human protein sequences"
+)
+
+print(f"Created namespace: {db.name}")
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:237-244`
+
+### Deleting Namespaces
+
+Remove a namespace and all its sequences:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+# Delete namespace
+if "old_data" in server:
+    del server["old_data"]
+    print("Namespace deleted")
+
+server.commit()
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:229-235`
+
+### Loading Database Schema
+
+Initialize a new BioSQL database:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="new_biosql_db"
+)
+
+# Load schema from SQL file
+server.load_database_sql("biosqldb-mysql.sql")
+server.commit()
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:246-282`
+
+<Warning>
+Only run `load_database_sql()` once when first creating the database. Running it on an existing database will cause errors.
+</Warning>
+
+## Loading Sequences
+
+### Load from File
+
+Load sequences from GenBank, FASTA, or other formats:
+
+```python
+from BioSQL import BioSeqDatabase
+from Bio import SeqIO
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+
+# Load GenBank file
+with open("sequences.gb") as handle:
+    count = db.load(SeqIO.parse(handle, "genbank"))
+print(f"Loaded {count} sequences")
+
+server.commit()
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:788-841`
+
+### Load Multiple Files
+
+```python
+from BioSQL import BioSeqDatabase
+from Bio import SeqIO
+import glob
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["sequences"]
+
+# Load all GenBank files in a directory
+total = 0
+for filename in glob.glob("genbank/*.gb"):
+    with open(filename) as handle:
+        count = db.load(SeqIO.parse(handle, "genbank"))
+        total += count
+        print(f"Loaded {count} from {filename}")
+
+print(f"Total: {total} sequences")
+server.commit()
+server.close()
+```
+
+### Fetch NCBI Taxonomy
+
+Automatically fetch taxonomy information:
+
+```python
+from BioSQL import BioSeqDatabase
+from Bio import SeqIO
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+
+# Enable NCBI taxonomy fetching
+with open("sequences.gb") as handle:
+    count = db.load(
+        SeqIO.parse(handle, "genbank"),
+        fetch_NCBI_taxonomy=True
+    )
+
+server.commit()
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:788-841`
+
+<Warning>
+Fetching NCBI taxonomy requires internet connection and makes the loading process slower. Use only when taxonomy data is needed.
+</Warning>
+
+## Querying Sequences
+
+### Lookup by Identifier
+
+Retrieve sequences using different identifiers:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+
+# Lookup by accession
+record = db.lookup(accession="NC_005816")
+print(record.description)
+
+# Lookup by display_id (name)
+record = db.lookup(display_id="NC_005816")
+print(record.seq)
+
+# Lookup by version
+record = db.lookup(version="NC_005816.1")
+print(len(record))
+
+# Lookup by primary_id (internal ID)
+record = db.lookup(primary_id="12345")
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:768-786`
+
+### Get Sequence by ID/Accession
+
+Convenience methods:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+
+# Get by display ID
+record = db.get_Seq_by_id("NC_005816")
+
+# Get by accession
+record = db.get_Seq_by_acc("NC_005816")
+
+# Get by version
+record = db.get_Seq_by_ver("NC_005816.1")
+
+# Get multiple by accession
+records = db.get_Seqs_by_acc("NC_005816")
+for record in records:
+    print(record.description)
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:661-704`
+
+### Iterate Over All Sequences
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+
+# Iterate over all records
+for record in db.values():
+    print(f"{record.id}: {record.description}")
+
+# Or iterate over IDs
+for seq_id in db:
+    record = db[seq_id]
+    print(record.id)
+
+# Get count
+print(f"Total sequences: {len(db)}")
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:749-766`
+
+### Check Existence
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+
+# Check if sequence exists (by internal ID)
+if 12345 in db:
+    print("Sequence exists")
+    record = db[12345]
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:733-747`
+
+## Deleting Sequences
+
+Remove sequences from the database:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+
+# Delete by internal ID
+if 12345 in db:
+    del db[12345]
+    print("Sequence deleted")
+
+server.commit()
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:718-726`
+
+## Transaction Management
+
+### Commit Changes
+
+Changes must be committed to persist:
+
+```python
+from BioSQL import BioSeqDatabase
+from Bio import SeqIO
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+
+# Load sequences
+with open("new_sequences.gb") as handle:
+    count = db.load(SeqIO.parse(handle, "genbank"))
+
+# Commit to save changes
+server.commit()
+print(f"Committed {count} sequences")
+
+server.close()
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:284-286`
+
+### Rollback Changes
+
+Discard uncommitted changes:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+try:
+    db = server["genbank"]
+    # ... make changes ...
+    
+    # Something went wrong
+    server.rollback()
+    print("Changes discarded")
+except Exception as e:
+    server.rollback()
+    print(f"Error: {e}")
+finally:
+    server.close()
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:288-290`
+
+## DBSeqRecord Objects
+
+Records retrieved from BioSQL are `DBSeqRecord` objects, which behave like SeqRecord but are backed by the database:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+record = db.lookup(accession="NC_005816")
+
+# Access like a SeqRecord
+print(f"ID: {record.id}")
+print(f"Name: {record.name}")
+print(f"Description: {record.description}")
+print(f"Sequence: {record.seq}")
+print(f"Length: {len(record)}")
+
+# Access annotations
+for key, value in record.annotations.items():
+    print(f"{key}: {value}")
+
+# Access features
+for feature in record.features:
+    print(f"{feature.type}: {feature.location}")
+```
+
+## Best Practices
+
+### Use Context Managers
+
+Always close connections properly:
+
+```python
+from BioSQL import BioSeqDatabase
+from Bio import SeqIO
+
+def load_sequences(filename):
+    server = BioSeqDatabase.open_database(
+        driver="MySQLdb",
+        user="root",
+        passwd="password",
+        db="biosql"
+    )
+    
+    try:
+        db = server["genbank"]
+        with open(filename) as handle:
+            count = db.load(SeqIO.parse(handle, "genbank"))
+        server.commit()
+        return count
+    except Exception as e:
+        server.rollback()
+        raise
+    finally:
+        server.close()
+```
+
+### Handle Duplicates
+
+Prevent duplicate entries:
+
+```python
+from BioSQL import BioSeqDatabase
+from Bio import SeqIO
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+
+for record in SeqIO.parse("sequences.gb", "genbank"):
+    try:
+        # Check if already exists
+        existing = db.lookup(accession=record.id)
+        print(f"Skipping {record.id} (already exists)")
+    except Exception:
+        # Doesn't exist, load it
+        db.load([record])
+        print(f"Loaded {record.id}")
+
+server.commit()
+server.close()
+```
+
+### Batch Loading
+
+Load sequences efficiently:
+
+```python
+from BioSQL import BioSeqDatabase
+from Bio import SeqIO
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    db="biosql"
+)
+
+db = server["genbank"]
+
+# Load in batches and commit periodically
+batch_size = 100
+batch = []
+
+for record in SeqIO.parse("large_file.gb", "genbank"):
+    batch.append(record)
+    
+    if len(batch) >= batch_size:
+        db.load(batch)
+        server.commit()
+        print(f"Committed {batch_size} sequences")
+        batch = []
+
+# Load remaining
+if batch:
+    db.load(batch)
+    server.commit()
+    print(f"Committed final {len(batch)} sequences")
+
+server.close()
+```
+
+### SQLite for Testing
+
+Use SQLite for development:
+
+```python
+from BioSQL import BioSeqDatabase
+from Bio import SeqIO
+import os
+
+# Create a test database
+db_file = "test_biosql.db"
+if os.path.exists(db_file):
+    os.remove(db_file)
+
+server = BioSeqDatabase.open_database(
+    driver="sqlite3",
+    database=db_file
+)
+
+# Load schema
+server.load_database_sql("biosqldb-sqlite3.sql")
+
+# Create namespace and load data
+db = server.new_database("test")
+with open("test_sequences.gb") as handle:
+    count = db.load(SeqIO.parse(handle, "genbank"))
+
+server.commit()
+server.close()
+
+print(f"Test database created with {count} sequences")
+```
+
+## Common Issues
+
+### MySQL Encoding
+
+Ensure proper character encoding:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="MySQLdb",
+    user="root",
+    passwd="password",
+    host="localhost",
+    db="biosql",
+    charset="utf8mb4"  # Support full Unicode
+)
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:76-78`
+
+### PostgreSQL Rules
+
+Be aware of PostgreSQL-specific schema rules:
+
+**Source:** `BioSQL/BioSeqDatabase.py:119-145`
+
+<Warning>
+Some PostgreSQL BioSQL schemas include rules for BioPerl compatibility that may affect performance. See BioSQL issue #4 on GitHub.
+</Warning>
+
+### Foreign Keys in SQLite
+
+Enable foreign key constraints:
+
+```python
+from BioSQL import BioSeqDatabase
+
+server = BioSeqDatabase.open_database(
+    driver="sqlite3",
+    database="biosql.db"
+)
+
+# Foreign keys are automatically enabled
+# But you can verify:
+server.adaptor.execute("PRAGMA foreign_keys")
+result = server.adaptor.cursor.fetchone()
+print(f"Foreign keys enabled: {result[0]}")
+```
+
+**Source:** `BioSQL/BioSeqDatabase.py:147-150`
+
+## Related Modules
+
+- [Bio.SeqIO](/seqio/overview) - Read/write sequence files
+- [Bio.Entrez](/databases/entrez) - Download sequences from NCBI
+- [Bio.SeqRecord](/sequences/seqrecord) - Sequence record objects
+
+## See Also
+
+- [BioSQL Project](http://www.biosql.org/)
+- [BioSQL Schema Documentation](http://biosql.org/wiki/Schema_Overview)
+- [Tutorial: BioSQL](/tutorial/biosql)
+- [Biopython Wiki - BioSQL](http://biopython.org/wiki/BioSQL)

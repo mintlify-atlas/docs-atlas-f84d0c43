@@ -1,0 +1,339 @@
+---
+title: Newick Format
+description: API reference for Newick format tree handling in Biopython
+---
+
+## Overview
+
+The Newick format (also known as New Hampshire format) is a simple notation for representing phylogenetic trees in ASCII text. Biopython provides Newick support through the `Bio.Phylo` module.
+
+## Tree Class
+
+### Bio.Phylo.Newick.Tree
+
+```python
+class Tree(root=None, rooted=False, id=None, name=None, weight=1.0)
+```
+
+Newick Tree object. Extends `Bio.Phylo.BaseTree.Tree` with Newick-specific features.
+
+**Parameters:**
+- `root` (Clade, optional): The root clade (defaults to empty Clade)
+- `rooted` (bool): Whether the tree is rooted
+- `id` (str, optional): Tree identifier
+- `name` (str, optional): Tree name
+- `weight` (float): Tree weight (default 1.0)
+
+**Attributes:**
+- `root` (Clade): Root clade of the tree
+- `rooted` (bool): Rooting status
+- `id` (str): Tree identifier
+- `name` (str): Tree name
+- `weight` (float): Tree weight
+
+**Inherits all methods from `Bio.Phylo.BaseTree.Tree`**
+
+## Clade Class
+
+### Bio.Phylo.Newick.Clade
+
+```python
+class Clade(branch_length=None, name=None, clades=None, 
+            confidence=None, comment=None)
+```
+
+Newick Clade (sub-tree) object. Extends `Bio.Phylo.BaseTree.Clade` with comment support.
+
+**Parameters:**
+- `branch_length` (float, optional): Length of the branch leading to this clade
+- `name` (str, optional): Clade name/label
+- `clades` (list, optional): List of sub-clades
+- `confidence` (float, optional): Confidence/support value
+- `comment` (str, optional): Comment string (Newick-specific)
+
+**Attributes:**
+- `branch_length` (float): Branch length value
+- `name` (str): Clade name
+- `clades` (list): List of child clades
+- `confidence` (float): Support value
+- `comment` (str): Optional comment text
+
+**Inherits all methods from `Bio.Phylo.BaseTree.Clade`**
+
+## Reading Newick Trees
+
+### Using Bio.Phylo.read()
+
+```python
+import Bio.Phylo
+
+# Read a single tree from a Newick file
+tree = Bio.Phylo.read('tree.nwk', 'newick')
+
+print(f"Tree has {tree.count_terminals()} terminals")
+print(f"Total branch length: {tree.total_branch_length():.2f}")
+```
+
+### Using Bio.Phylo.parse()
+
+```python
+import Bio.Phylo
+
+# Parse multiple trees from a file
+trees = Bio.Phylo.parse('trees.nwk', 'newick')
+
+for i, tree in enumerate(trees):
+    print(f"Tree {i+1}: {tree.count_terminals()} tips")
+```
+
+## Writing Newick Trees
+
+### Basic Writing
+
+```python
+import Bio.Phylo
+
+# Read a tree
+tree = Bio.Phylo.read('input.xml', 'phyloxml')
+
+# Write as Newick format
+Bio.Phylo.write(tree, 'output.nwk', 'newick')
+```
+
+### Formatting Options
+
+When writing Newick files, you can control various formatting aspects:
+
+```python
+import Bio.Phylo
+from io import StringIO
+
+tree = Bio.Phylo.read('tree.xml', 'phyloxml')
+
+# Write with specific formatting
+handle = StringIO()
+Bio.Phylo.NewickIO.write([tree], handle, 
+                         plain=False,           # Include branch lengths
+                         plain_newick=False,     # Include support values
+                         format_branch_length='%1.5f')  # Branch length format
+
+newick_string = handle.getvalue()
+print(newick_string)
+```
+
+## Newick Format Syntax
+
+### Basic Structure
+
+Newick format uses parentheses, commas, and semicolons to represent tree structure:
+
+```
+(A,B,(C,D)E)F;
+```
+
+- Parentheses `()` denote clades
+- Commas `,` separate siblings
+- Semicolon `;` terminates the tree
+- Labels follow nodes (A, B, C, D, E, F)
+
+### Branch Lengths
+
+Branch lengths are specified with a colon:
+
+```
+(A:0.1,B:0.2,(C:0.3,D:0.4)E:0.5)F;
+```
+
+### Support Values
+
+Support values (e.g., bootstrap) can be included:
+
+```
+(A:0.1,B:0.2,(C:0.3,D:0.4)95:0.5)100;
+```
+
+### Comments
+
+Comments in square brackets are preserved in the `comment` attribute:
+
+```
+(A:0.1[comment],B:0.2);
+```
+
+## Working with Newick Trees
+
+### Accessing Tree Information
+
+```python
+import Bio.Phylo
+
+tree = Bio.Phylo.read('tree.nwk', 'newick')
+
+# Get all terminal (leaf) nodes
+terminals = tree.get_terminals()
+for terminal in terminals:
+    print(f"{terminal.name}: branch length = {terminal.branch_length}")
+
+# Get internal nodes
+for node in tree.get_nonterminals():
+    print(f"Internal node with {len(node.clades)} children")
+```
+
+### Modifying Trees
+
+```python
+import Bio.Phylo
+
+tree = Bio.Phylo.read('tree.nwk', 'newick')
+
+# Reroot the tree
+outgroup = tree.find_any(name='Outgroup')
+tree.root_with_outgroup(outgroup)
+
+# Ladderize (sort clades by size)
+tree.ladderize()
+
+# Prune a terminal
+tree.prune('Species_X')
+
+# Write modified tree
+Bio.Phylo.write(tree, 'modified.nwk', 'newick')
+```
+
+### Tree Traversal
+
+```python
+import Bio.Phylo
+
+tree = Bio.Phylo.read('tree.nwk', 'newick')
+
+# Depth-first traversal (preorder)
+for clade in tree.find_clades(order='preorder'):
+    print(f"Clade: {clade.name}, depth: {tree.distance(clade):.3f}")
+
+# Find specific clades
+for clade in tree.find_clades(terminal=True):
+    if clade.branch_length and clade.branch_length > 0.1:
+        print(f"{clade.name} has long branch: {clade.branch_length}")
+```
+
+### Tree Statistics
+
+```python
+import Bio.Phylo
+
+tree = Bio.Phylo.read('tree.nwk', 'newick')
+
+# Count terminals
+num_tips = tree.count_terminals()
+print(f"Number of tips: {num_tips}")
+
+# Calculate total branch length
+total_length = tree.total_branch_length()
+print(f"Total branch length: {total_length:.4f}")
+
+# Get depths of all nodes
+depths = tree.depths()
+for clade, depth in depths.items():
+    print(f"{clade.name}: {depth:.4f}")
+
+# Check if tree is bifurcating
+if tree.is_bifurcating():
+    print("Tree is strictly bifurcating")
+```
+
+## Converting Between Formats
+
+### Newick to PhyloXML
+
+```python
+import Bio.Phylo
+
+# Convert Newick to PhyloXML
+Bio.Phylo.convert('tree.nwk', 'newick', 'tree.xml', 'phyloxml')
+```
+
+### Newick to Nexus
+
+```python
+import Bio.Phylo
+
+# Convert Newick to Nexus
+Bio.Phylo.convert('tree.nwk', 'newick', 'tree.nex', 'nexus')
+```
+
+### Multiple Trees
+
+```python
+import Bio.Phylo
+
+# Read multiple Newick trees and convert to Nexus
+trees = Bio.Phylo.parse('trees.nwk', 'newick')
+Bio.Phylo.write(trees, 'trees.nex', 'nexus')
+```
+
+## Advanced Examples
+
+### Building a Tree from Scratch
+
+```python
+from Bio.Phylo.Newick import Tree, Clade
+
+# Create clades
+clade_a = Clade(name='A', branch_length=0.5)
+clade_b = Clade(name='B', branch_length=0.7)
+clade_c = Clade(name='C', branch_length=0.3)
+clade_d = Clade(name='D', branch_length=0.4)
+
+# Create internal nodes
+internal1 = Clade(branch_length=0.2, clades=[clade_c, clade_d])
+internal2 = Clade(branch_length=0.1, clades=[clade_a, clade_b])
+
+# Create root
+root = Clade(clades=[internal1, internal2])
+
+# Create tree
+tree = Tree(root=root, rooted=True)
+
+# Write to file
+import Bio.Phylo
+Bio.Phylo.write(tree, 'custom_tree.nwk', 'newick')
+```
+
+### Tree Comparison
+
+```python
+import Bio.Phylo
+
+tree1 = Bio.Phylo.read('tree1.nwk', 'newick')
+tree2 = Bio.Phylo.read('tree2.nwk', 'newick')
+
+# Compare terminal sets
+terminals1 = set(t.name for t in tree1.get_terminals())
+terminals2 = set(t.name for t in tree2.get_terminals())
+
+if terminals1 == terminals2:
+    print("Trees have the same terminal set")
+else:
+    print(f"Only in tree1: {terminals1 - terminals2}")
+    print(f"Only in tree2: {terminals2 - terminals1}")
+```
+
+### Filtering by Support Values
+
+```python
+import Bio.Phylo
+
+tree = Bio.Phylo.read('bootstrap_tree.nwk', 'newick')
+
+# Collapse nodes with low support
+tree.collapse_all(lambda c: c.confidence is not None and c.confidence < 70)
+
+Bio.Phylo.write(tree, 'filtered_tree.nwk', 'newick')
+```
+
+## Related Modules
+
+- [Bio.Phylo](/api/phylo) - Main phylogenetics module
+- [Bio.Nexus](/api/nexus) - NEXUS format support
+- Bio.Phylo.NewickIO - Low-level Newick I/O operations

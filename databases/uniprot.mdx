@@ -1,0 +1,539 @@
+---
+title: 'Bio.UniProt - UniProt Database Access'
+description: 'Search and retrieve protein data from UniProt programmatically'
+---
+
+## Overview
+
+The `Bio.UniProt` module provides programmatic access to the UniProt protein database, allowing you to search for proteins and retrieve detailed information. UniProt combines Swiss-Prot (curated), TrEMBL (unreviewed), and other protein databases.
+
+**Source:** `Bio/UniProt/__init__.py:7`
+
+<Note>
+For parsing Swiss-Prot/UniProt flat files, see [Bio.SwissProt](/parsing/swissprot). For UniProt XML format, use Bio.SeqIO with format `"uniprot-xml"`.
+</Note>
+
+## Quick Start
+
+```python
+from Bio import UniProt
+
+# Search for reviewed SARS-CoV-2 proteins
+query = "(organism_id:2697049) AND (reviewed:true)"
+results = list(UniProt.search(query))
+
+print(f"Found {len(results)} proteins")
+for result in results[:5]:
+    print(f"{result['primaryAccession']}: {result['proteinDescription']['recommendedName']['fullName']['value']}")
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:526-539`
+
+## Searching UniProt
+
+### Basic Search
+
+Search returns an iterator over results:
+
+```python
+from Bio import UniProt
+
+query = "(organism_id:2697049) AND (reviewed:true)"
+results = UniProt.search(query)
+
+# Iterate over results
+for protein in results:
+    accession = protein['primaryAccession']
+    organism = protein.get('organism', {}).get('scientificName', 'Unknown')
+    print(f"{accession}: {organism}")
+```
+
+**Source:** `Bio/UniProt/__init__.py:117-150`
+
+### Query Syntax
+
+UniProt supports powerful query syntax:
+
+```python
+from Bio import UniProt
+
+# Search by organism
+results = UniProt.search("organism_id:9606")  # Human
+
+# Search by protein name
+results = UniProt.search("Insulin AND (reviewed:true)")
+
+# Complex queries
+query = "("
+query += "(organism_id:9606) AND "  # Human
+query += "(reviewed:true) AND "      # Swiss-Prot only
+query += "(cc_function:kinase)"      # With kinase function
+query += ")"
+results = UniProt.search(query)
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:517-563`
+
+Common query fields:
+- `organism_id:9606` - Organism (NCBI taxonomy ID)
+- `reviewed:true` - Only reviewed (Swiss-Prot) entries
+- `reviewed:false` - Only unreviewed (TrEMBL) entries
+- `gene:BRCA1` - Gene name
+- `protein_name:kinase` - Protein name
+- `cc_function:` - Function annotation
+- `accession:P12345` - Specific accession
+
+### Limiting Results
+
+Get only the first N results using slicing:
+
+```python
+from Bio import UniProt
+
+query = "Insulin AND (reviewed:true)"
+
+# Get first 50 results
+results = UniProt.search(query)[:50]
+
+for protein in results:
+    print(protein['primaryAccession'])
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:541-551`
+
+### Batch Size
+
+Control how many results are fetched per request:
+
+```python
+from Bio import UniProt
+
+query = "Insulin AND (reviewed:true)"
+
+# Fetch 100 results at a time
+results = UniProt.search(query, batch_size=100)
+
+# Still iterate normally
+for protein in results:
+    process(protein)
+```
+
+**Source:** `Bio/UniProt/__init__.py:136-137`
+
+<Note>
+Larger batch sizes reduce the number of HTTP requests but use more memory. Default is 500.
+</Note>
+
+### Getting Total Count
+
+Get the total number of results without fetching all data:
+
+```python
+from Bio import UniProt
+
+query = "Insulin AND (reviewed:true)"
+results = UniProt.search(query, batch_size=0)
+
+total = len(results)
+print(f"Found {total} results")
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:553-563`
+
+### Selecting Fields
+
+Specify which fields to retrieve:
+
+```python
+from Bio import UniProt
+
+query = "(organism_id:9606) AND (reviewed:true)"
+fields = ["accession", "gene_names", "organism_name", "length"]
+
+results = UniProt.search(query, fields=fields, batch_size=100)
+
+for protein in results:
+    print(protein)
+```
+
+**Source:** `Bio/UniProt/__init__.py:134-147`
+
+## Result Structure
+
+Each search result is a dictionary with protein information:
+
+```python
+from Bio import UniProt
+
+query = "(organism_id:2697049) AND (reviewed:true)"
+results = UniProt.search(query)
+protein = next(iter(results))
+
+# Common fields
+accession = protein['primaryAccession']
+organism = protein['organism']['scientificName']
+length = protein['sequence']['length']
+
+# Protein description (if available)
+if 'proteinDescription' in protein:
+    desc = protein['proteinDescription']
+    if 'recommendedName' in desc:
+        name = desc['recommendedName']['fullName']['value']
+        print(f"{accession}: {name}")
+```
+
+## Working with Results
+
+### Efficient Iteration
+
+The search iterator fetches results in batches automatically:
+
+```python
+from Bio import UniProt
+
+query = "(organism_id:9606) AND (reviewed:true)"
+
+# Process results one at a time - efficient for large result sets
+for protein in UniProt.search(query, batch_size=100):
+    accession = protein['primaryAccession']
+    # Process each protein
+    save_to_database(accession, protein)
+```
+
+**Source:** `Bio/UniProt/__init__.py:53-96`
+
+### Converting to List
+
+<Warning>
+Only convert to list for small result sets, as this loads all results into memory.
+</Warning>
+
+```python
+from Bio import UniProt
+
+# Safe for small queries
+query = "(organism_id:2697049) AND (reviewed:true)"
+results = list(UniProt.search(query))
+print(f"Loaded {len(results)} proteins into memory")
+
+# For large queries, use iteration or slicing
+query = "(organism_id:9606) AND (reviewed:true)"
+results = UniProt.search(query)[:100]  # Get first 100 only
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:531-539`
+
+## Retrieving Swiss-Prot Records
+
+For detailed record parsing, use Bio.ExPASy and Bio.SwissProt:
+
+```python
+from Bio import ExPASy, SwissProt
+
+# Retrieve a Swiss-Prot record by accession
+handle = ExPASy.get_sprot_raw("O23731")
+record = SwissProt.read(handle)
+handle.close()
+
+print(record.description)
+print(record.organism)
+print(record.sequence)
+
+# Access annotations
+for ref in record.references:
+    print(f"Authors: {ref.authors}")
+    print(f"Title: {ref.title}")
+
+for feature in record.features:
+    print(f"{feature.type}: {feature.location}")
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:480-499`
+
+### Multiple Accessions
+
+Retrieve multiple records:
+
+```python
+from Bio import ExPASy, SwissProt
+
+accessions = ["O23729", "O23730", "O23731"]
+records = []
+
+for accession in accessions:
+    handle = ExPASy.get_sprot_raw(accession)
+    record = SwissProt.read(handle)
+    records.append(record)
+    handle.close()
+
+print(f"Retrieved {len(records)} records")
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:492-499`
+
+### Error Handling
+
+Handle invalid accessions:
+
+```python
+from Bio import ExPASy, SwissProt
+
+accessions = ["P12345", "INVALID", "P04637"]
+records = []
+
+for accession in accessions:
+    try:
+        handle = ExPASy.get_sprot_raw(accession)
+        record = SwissProt.read(handle)
+        records.append(record)
+        handle.close()
+    except ValueError:
+        print(f"Warning: Accession {accession} not found")
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:501-515`
+
+## Parsing Swiss-Prot Files
+
+### Single Record
+
+Parse a Swiss-Prot format file:
+
+```python
+from Bio import SwissProt
+
+# From a local file
+with open("my_protein.txt") as handle:
+    record = SwissProt.read(handle)
+
+print(f"Entry: {record.entry_name}")
+print(f"Accessions: {record.accessions}")
+print(f"Organism: {record.organism}")
+print(f"Sequence length: {record.sequence_length}")
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:78-111`
+
+### Multiple Records
+
+Iterate over multiple records in a file:
+
+```python
+import gzip
+from Bio import SwissProt
+
+# Parse a gzipped SwissProt file
+with gzip.open("uniprot_sprot.dat.gz", "rt") as handle:
+    for record in SwissProt.parse(handle):
+        print(f"{record.accessions[0]}: {record.description}")
+        # Process each record
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:113-175`
+
+### Extracting Information
+
+Access various record fields:
+
+```python
+from Bio import SwissProt
+
+with open("protein.txt") as handle:
+    record = SwissProt.read(handle)
+
+# Basic information
+print(f"Accession: {record.accessions[0]}")
+print(f"Gene: {record.gene_name}")
+print(f"Organism: {record.organism}")
+print(f"Taxonomy: {record.organism_classification}")
+
+# Sequence
+print(f"Sequence: {record.sequence}")
+print(f"Length: {record.sequence_length}")
+
+# Cross-references
+for ref in record.cross_references:
+    print(f"{ref[0]}: {ref[1]}")
+
+# Keywords
+for keyword in record.keywords:
+    print(f"Keyword: {keyword}")
+
+# Comments
+for comment in record.comments:
+    print(f"Comment: {comment}")
+```
+
+**Source:** `Doc/Tutorial/chapter_uniprot.rst:94-111`
+
+## Integration with SeqIO
+
+Use Bio.SeqIO for sequence-focused operations:
+
+```python
+from Bio import SeqIO, ExPASy
+
+# Get a protein as SeqRecord
+handle = ExPASy.get_sprot_raw("O23731")
+record = SeqIO.read(handle, "swiss")
+handle.close()
+
+print(record.id)
+print(record.description)
+print(record.seq)
+print(record.annotations)
+
+# Write to FASTA
+with open("output.fasta", "w") as out_handle:
+    SeqIO.write(record, out_handle, "fasta")
+```
+
+## GOA (Gene Ontology Annotation)
+
+The `Bio.UniProt.GOA` module parses GO annotation files:
+
+```python
+from Bio.UniProt import GOA
+
+# Parse GAF (GO Annotation Format) file
+with open("goa_human.gaf") as handle:
+    for record in GOA.gafiterator(handle):
+        print(f"{record['DB_Object_Symbol']}: {record['GO_ID']}")
+        print(f"  Evidence: {record['Evidence']}")
+        print(f"  Aspect: {record['Aspect']}")
+```
+
+**Source:** `Bio/UniProt/__init__.py:9-11`
+
+## Query Examples
+
+### By Organism
+
+```python
+from Bio import UniProt
+
+# Human proteins
+results = UniProt.search("organism_id:9606 AND reviewed:true")
+
+# E. coli
+results = UniProt.search("organism_id:83333")
+
+# SARS-CoV-2
+results = UniProt.search("organism_id:2697049")
+```
+
+### By Function
+
+```python
+from Bio import UniProt
+
+# Kinases
+results = UniProt.search("cc_function:kinase AND reviewed:true")
+
+# Membrane proteins
+results = UniProt.search("cc_subcellular_location:membrane")
+
+# DNA binding
+results = UniProt.search("ft_binding:DNA")
+```
+
+### By Gene Name
+
+```python
+from Bio import UniProt
+
+# Specific gene
+results = UniProt.search("gene:BRCA1 AND organism_id:9606")
+
+# Gene family
+results = UniProt.search("gene:INS* AND reviewed:true")
+```
+
+### Combined Searches
+
+```python
+from Bio import UniProt
+
+# Human kinases in the nucleus
+query = "("
+query += "organism_id:9606 AND "
+query += "reviewed:true AND "
+query += "cc_function:kinase AND "
+query += "cc_subcellular_location:nucleus"
+query += ")"
+
+results = UniProt.search(query, batch_size=100)
+```
+
+## Best Practices
+
+### Use Batch Processing
+
+For large datasets:
+
+```python
+from Bio import UniProt
+
+query = "organism_id:9606 AND reviewed:true"
+
+# Process in chunks to avoid memory issues
+for i, protein in enumerate(UniProt.search(query, batch_size=100)):
+    process_protein(protein)
+    
+    if i % 1000 == 0:
+        print(f"Processed {i} proteins...")
+```
+
+### Cache Results
+
+Save results for later use:
+
+```python
+import json
+from Bio import UniProt
+
+query = "organism_id:2697049 AND reviewed:true"
+results = list(UniProt.search(query))
+
+# Save to JSON
+with open("proteins.json", "w") as f:
+    json.dump(results, f, indent=2)
+
+# Load later
+with open("proteins.json") as f:
+    cached_results = json.load(f)
+```
+
+### Combine with Other Modules
+
+Integrate with Entrez and other databases:
+
+```python
+from Bio import UniProt, Entrez
+
+Entrez.email = "your.email@example.com"
+
+# Search UniProt
+protein = next(iter(UniProt.search("accession:P04637")))
+gene_name = protein.get('genes', [{}])[0].get('geneName', {}).get('value')
+
+# Search NCBI for related sequences
+if gene_name:
+    handle = Entrez.esearch(db="gene", term=f"{gene_name}[Gene Name]")
+    ncbi_record = Entrez.read(handle)
+    handle.close()
+    print(f"Found {ncbi_record['Count']} NCBI gene records")
+```
+
+## Related Modules
+
+- [Bio.SwissProt](/parsing/swissprot) - Parse Swiss-Prot flat files
+- [Bio.ExPASy](/databases/expasy) - Access ExPASy web services
+- [Bio.SeqIO](/seqio/overview) - Read/write protein sequences
+
+## See Also
+
+- [UniProt Website](https://www.uniprot.org/)
+- [UniProt Query Syntax](https://www.uniprot.org/help/text-search)
+- [UniProt API Documentation](https://www.uniprot.org/help/api_queries)
+- [Tutorial: UniProt and Swiss-Prot](/tutorial/uniprot)

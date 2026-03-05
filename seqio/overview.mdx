@@ -1,0 +1,109 @@
+---
+title: Bio.SeqIO Overview
+description: Introduction to Biopython's sequence input/output module
+---
+
+## What is Bio.SeqIO?
+
+`Bio.SeqIO` provides a simple uniform interface for reading and writing various sequence file formats. It works with `SeqRecord` objects, which combine sequence data with annotations like identifiers, descriptions, and features.
+
+## When to Use Bio.SeqIO
+
+Use `Bio.SeqIO` when you need to:
+
+- **Read sequences from files** in formats like FASTA, GenBank, FASTQ, EMBL, or SwissProt
+- **Write sequences to files** in supported output formats
+- **Convert between file formats** (e.g., GenBank to FASTA)
+- **Parse sequences from the internet** via handles
+- **Index large sequence files** for random access without loading everything into memory
+
+## Basic Workflow
+
+The typical workflow involves three main functions:
+
+1. **`SeqIO.parse()`** - Read multiple sequences from a file (returns an iterator)
+2. **`SeqIO.read()`** - Read a single sequence from a file (raises error if file has multiple records)
+3. **`SeqIO.write()`** - Write sequences to a file
+
+## Simple Example
+
+Here's a basic example reading a FASTA file (from `Bio/SeqIO/__init__.py:20`):
+
+```python
+from Bio import SeqIO
+
+for record in SeqIO.parse("Fasta/f002", "fasta"):
+    print("%s %i" % (record.id, len(record)))
+```
+
+Output:
+```
+gi|1348912|gb|G26680|G26680 633
+gi|1348917|gb|G26685|G26685 413
+gi|1592936|gb|G29385|G29385 471
+```
+
+## Performance Considerations
+
+### For Large Files
+
+For very large FASTA or FASTQ files where performance is critical, use the low-level parsers that return tuples instead of `SeqRecord` objects (from `Bio/SeqIO/__init__.py:30`):
+
+```python
+from Bio.SeqIO.FastaIO import SimpleFastaParser
+from Bio.SeqIO.QualityIO import FastqGeneralIterator
+
+# These are much faster for simple parsing tasks
+for title, sequence in SimpleFastaParser(handle):
+    print(title, len(sequence))
+```
+
+### Memory Management
+
+The `parse()` function returns an iterator, which is memory efficient:
+
+- **Iterators** process records one at a time - ideal for large files
+- **Lists** (`list(SeqIO.parse(...))`) load everything into memory - only for small files
+- **Indexing** (`SeqIO.index()`) provides random access without loading all records
+
+## SeqRecord Objects
+
+Each parsed sequence is returned as a `SeqRecord` object with:
+
+- **`.seq`** - The sequence itself (a `Seq` object)
+- **`.id`** - The primary identifier
+- **`.description`** - A description or comment
+- **`.name`** - Short name (often blank)
+- **`.features`** - List of sequence features (for formats like GenBank)
+- **`.annotations`** - Dictionary of additional metadata
+
+## Format Names
+
+Format names are lowercase strings. Always use the correct format name:
+
+```python
+# Correct
+SeqIO.parse("file.gb", "genbank")
+
+# Wrong - will raise an error
+SeqIO.parse("file.gb", "GenBank")  # ❌ Not lowercase
+SeqIO.parse("file.gb", "gb")       # ✓ This works - "gb" is an alias
+```
+
+## Common Formats
+
+| Format | Description |
+|--------|-------------|
+| `fasta` | Generic FASTA sequence files |
+| `fastq` | FASTQ with Sanger/Illumina quality scores |
+| `genbank` (or `gb`) | GenBank flat file format |
+| `embl` | EMBL flat file format |
+| `swiss` | SwissProt/UniProt plain text format |
+
+See [File Formats](/seqio/file-formats) for a complete list.
+
+## Next Steps
+
+- Learn about [reading and writing sequences](/seqio/reading-writing)
+- Explore [supported file formats](/seqio/file-formats)
+- Understand [indexing for large files](/seqio/indexing)

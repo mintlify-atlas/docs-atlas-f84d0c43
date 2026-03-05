@@ -1,0 +1,326 @@
+---
+title: Bio.PDB.NACCESS
+description: API reference for NACCESS integration - atomic solvent accessibility calculations
+---
+
+The NACCESS module provides an interface to the NACCESS program for calculating atomic and residue-level solvent accessible surface area (SASA).
+
+## Overview
+
+NACCESS is an external program that calculates atomic solvent accessible areas. It provides more detailed accessibility data than DSSP, including:
+
+- Residue-level accessibility (total, side chain, main chain)
+- Atomic-level accessibility
+- Polar and non-polar surface areas
+- Both absolute and relative accessibility values
+
+You need a working installation of NACCESS to use this module. See: http://wolf.bms.umist.ac.uk/naccess/
+
+## NACCESS Class
+
+```python
+from Bio.PDB.NACCESS import NACCESS
+```
+
+Run NACCESS on a structure and access residue-level solvent accessibility data.
+
+### Constructor
+
+```python
+NACCESS(
+    model,
+    pdb_file=None,
+    naccess_binary="naccess",
+    tmp_directory="/tmp"
+)
+```
+
+**Parameters:**
+
+- `model` (Model): The model to analyze
+- `pdb_file` (str, optional): Path to PDB file. If None, the model is written to a temporary file.
+- `naccess_binary` (str): NACCESS executable name or path. Default is "naccess".
+- `tmp_directory` (str): Directory for temporary files. Default is "/tmp".
+
+**Returns:** NACCESS object that can be accessed like a dictionary
+
+### Accessing NACCESS Data
+
+NACCESS objects behave like dictionaries with keys as tuples of (chain_id, residue_id).
+
+#### Dictionary Access
+
+```python
+naccess[(chain_id, residue_id)]
+```
+
+**Parameters:**
+
+- `chain_id` (str): Chain identifier
+- `residue_id` (tuple): Residue identifier as (hetero_flag, resseq, icode)
+
+**Returns:** dict with the following keys:
+
+| Key | Description | Units |
+|-----|-------------|-------|
+| `res_name` | Residue name | string |
+| `all_atoms_abs` | Total accessible surface area | Ų |
+| `all_atoms_rel` | Relative total accessibility | % |
+| `side_chain_abs` | Side chain accessible surface area | Ų |
+| `side_chain_rel` | Relative side chain accessibility | % |
+| `main_chain_abs` | Main chain accessible surface area | Ų |
+| `main_chain_rel` | Relative main chain accessibility | % |
+| `non_polar_abs` | Non-polar accessible surface area | Ų |
+| `non_polar_rel` | Relative non-polar accessibility | % |
+| `all_polar_abs` | Polar accessible surface area | Ų |
+| `all_polar_rel` | Relative polar accessibility | % |
+
+### Methods
+
+#### keys()
+
+```python
+keys()
+```
+
+Return all (chain_id, residue_id) keys.
+
+**Returns:** KeysView of tuples
+
+#### items()
+
+```python
+items()
+```
+
+Return all (key, value) pairs.
+
+**Returns:** ItemsView of ((chain_id, residue_id), data_dict) pairs
+
+#### values()
+
+```python
+values()
+```
+
+Return all NACCESS data dictionaries.
+
+**Returns:** ValuesView of data dictionaries
+
+### Residue xtra Dictionary
+
+NACCESS automatically populates the `xtra` dictionary of each analyzed residue:
+
+```python
+residue.xtra["EXP_NACCESS"]  # Dictionary with all NACCESS data
+```
+
+### Example Usage
+
+```python
+from Bio.PDB import PDBParser
+from Bio.PDB.NACCESS import NACCESS
+
+# Parse structure
+parser = PDBParser()
+structure = parser.get_structure("1ABC", "1abc.pdb")
+model = structure[0]
+
+# Run NACCESS
+naccess = NACCESS(model, "1abc.pdb")
+
+# Access NACCESS data by key
+for key, data in naccess.items():
+    chain_id, residue_id = key
+    print(f"Chain {chain_id}, Residue {residue_id}:")
+    print(f"  Total ASA: {data['all_atoms_abs']:.2f} Ų")
+    print(f"  Relative ASA: {data['all_atoms_rel']:.1f}%")
+    print(f"  Side chain ASA: {data['side_chain_abs']:.2f} Ų")
+    print(f"  Main chain ASA: {data['main_chain_abs']:.2f} Ų")
+
+# Access via residue xtra dictionary
+for chain in model:
+    for residue in chain:
+        if "EXP_NACCESS" in residue.xtra:
+            data = residue.xtra["EXP_NACCESS"]
+            print(f"{residue.resname} {residue.id[1]}: ASA={data['all_atoms_abs']:.1f}")
+```
+
+## NACCESS_atomic Class
+
+```python
+from Bio.PDB.NACCESS import NACCESS_atomic
+```
+
+Run NACCESS and access atomic-level solvent accessibility data.
+
+### Constructor
+
+```python
+NACCESS_atomic(
+    model,
+    pdb_file=None,
+    naccess_binary="naccess",
+    tmp_directory="/tmp"
+)
+```
+
+**Parameters:** Same as NACCESS class
+
+**Returns:** NACCESS_atomic object that can be accessed like a dictionary
+
+### Accessing Atomic Data
+
+#### Dictionary Access
+
+```python
+naccess_atomic[(chain_id, residue_id, atom_id)]
+```
+
+**Parameters:**
+
+- `chain_id` (str): Chain identifier
+- `residue_id` (tuple): Residue identifier as (hetero_flag, resseq, icode)
+- `atom_id` (str): Atom name (e.g., "CA", "N")
+
+**Returns:** str - Solvent accessibility in Ų
+
+### Methods
+
+#### keys()
+
+```python
+keys()
+```
+
+Return all (chain_id, residue_id, atom_id) keys.
+
+**Returns:** KeysView of tuples
+
+#### items()
+
+```python
+items()
+```
+
+Return all (key, value) pairs.
+
+**Returns:** ItemsView of ((chain_id, residue_id, atom_id), asa_string) pairs
+
+#### values()
+
+```python
+values()
+```
+
+Return all ASA values as strings.
+
+**Returns:** ValuesView of ASA strings
+
+### Atom xtra Dictionary
+
+NACCESS_atomic automatically populates the `xtra` dictionary of each analyzed atom:
+
+```python
+atom.xtra["EXP_NACCESS"]  # String with ASA in Ų
+```
+
+### Example Usage
+
+```python
+from Bio.PDB import PDBParser
+from Bio.PDB.NACCESS import NACCESS_atomic
+
+# Parse structure
+parser = PDBParser()
+structure = parser.get_structure("1ABC", "1abc.pdb")
+model = structure[0]
+
+# Run NACCESS at atomic level
+naccess_atomic = NACCESS_atomic(model, "1abc.pdb")
+
+# Access atomic ASA data
+for key, asa in naccess_atomic.items():
+    chain_id, residue_id, atom_id = key
+    print(f"Chain {chain_id}, Residue {residue_id}, Atom {atom_id}: ASA={asa} Ų")
+
+# Access via atom xtra dictionary
+for chain in model:
+    for residue in chain:
+        for atom in residue:
+            if "EXP_NACCESS" in atom.xtra:
+                print(f"Atom {atom.name}: ASA={atom.xtra['EXP_NACCESS']} Ų")
+```
+
+## Utility Functions
+
+### run_naccess()
+
+```python
+from Bio.PDB.NACCESS import run_naccess
+
+run_naccess(
+    model,
+    pdb_file,
+    probe_size=None,
+    z_slice=None,
+    naccess="naccess",
+    temp_path="/tmp/"
+)
+```
+
+Run NACCESS on a model and return raw output data.
+
+**Parameters:**
+
+- `model` (Model): Model to analyze
+- `pdb_file` (str or None): Path to PDB file or None to write model to temp file
+- `probe_size` (str, optional): Probe size for NACCESS -p option
+- `z_slice` (str, optional): Z-slice parameter for NACCESS -z option
+- `naccess` (str): NACCESS executable name or path
+- `temp_path` (str): Directory for temporary files
+
+**Returns:** tuple of (rsa_data, asa_data)
+
+- `rsa_data`: List of lines from .rsa file (residue-level data)
+- `asa_data`: List of lines from .asa file (atomic-level data)
+
+### process_rsa_data()
+
+```python
+from Bio.PDB.NACCESS import process_rsa_data
+
+process_rsa_data(rsa_data)
+```
+
+Parse residue-level NACCESS output.
+
+**Parameters:**
+
+- `rsa_data` (list): Lines from NACCESS .rsa file
+
+**Returns:** dict - Dictionary mapping (chain_id, residue_id) to accessibility data
+
+### process_asa_data()
+
+```python
+from Bio.PDB.NACCESS import process_asa_data
+
+process_asa_data(asa_data)
+```
+
+Parse atomic-level NACCESS output.
+
+**Parameters:**
+
+- `asa_data` (list): Lines from NACCESS .asa file
+
+**Returns:** dict - Dictionary mapping (chain_id, residue_id, atom_id) to ASA string
+
+## Notes
+
+- NACCESS requires a PDB file as input. If you don't provide one, the model is written to a temporary file.
+- NACCESS can include HETATM records using command-line flags (-y, -h, or -w). Modify the `run_naccess()` function to use these flags if needed.
+- Temporary files are created in the specified temp directory and should be cleaned up automatically.
+- NACCESS may fail with "max cubes error" on large structures. This requires modifying the `accall.pars` file and recompiling NACCESS.
+- Relative accessibility values are percentages (0-100), while absolute values are in Ų.

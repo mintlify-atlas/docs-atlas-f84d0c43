@@ -1,0 +1,366 @@
+---
+title: 'Reading and Writing Trees'
+description: 'Tree file I/O operations and tree manipulation in Bio.Phylo'
+---
+
+## Reading Tree Files
+
+### Single Tree Files
+
+Use `read()` to load a single tree from a file:
+
+```python
+from Bio import Phylo
+
+tree = Phylo.read("int_node_labels.nwk", "newick")
+print(tree)
+```
+
+<Warning>
+`read()` raises an error if the file contains zero trees or more than one tree. Use `parse()` for files with multiple trees.
+</Warning>
+
+### Multiple Trees
+
+Use `parse()` to iterate through multiple trees:
+
+```python
+trees = Phylo.parse("phyloxml_examples.xml", "phyloxml")
+for tree in trees:
+    print(tree.name)
+```
+
+### Format Examples
+
+#### Newick Format
+
+Newick is a simple parenthetical format:
+
+```python
+tree = Phylo.read("example.nwk", "newick")
+```
+
+Example Newick string:
+```
+(((A,B),(C,D)),(E,F,G));
+```
+
+#### PhyloXML Format
+
+PhyloXML supports rich annotations:
+
+```python
+tree = Phylo.read("example.xml", "phyloxml")
+```
+
+#### Nexus Format
+
+Nexus format supports trees and other data:
+
+```python
+tree = Phylo.read("example.nex", "nexus")
+```
+
+## Writing Tree Files
+
+### Write a Single Tree
+
+```python
+Phylo.write(tree, "output.nwk", "newick")
+```
+
+### Write Multiple Trees
+
+Pass an iterable of trees:
+
+```python
+trees = Phylo.parse("phyloxml_examples.xml", "phyloxml")
+tree1 = next(trees)
+
+# Write first tree
+Phylo.write(tree1, "tree1.nwk", "newick")
+
+# Write remaining trees
+Phylo.write(trees, "other_trees.xml", "phyloxml")
+```
+
+### Convert Between Formats
+
+Convert files directly without loading into memory:
+
+```python
+# Convert Newick to NeXML
+Phylo.convert("tree.nwk", "newick", "tree.xml", "nexml")
+
+# Convert PhyloXML to Nexus
+Phylo.convert("trees.xml", "phyloxml", "trees.nex", "nexus")
+```
+
+## Tree Traversal and Search
+
+### Get Terminal Nodes
+
+Retrieve all leaf nodes:
+
+```python
+terminals = tree.get_terminals()
+for leaf in terminals:
+    print(leaf.name)
+```
+
+### Get Internal Nodes
+
+Retrieve all internal nodes:
+
+```python
+internals = tree.get_nonterminals()
+for node in internals:
+    print(node.name if node.name else "unnamed")
+```
+
+### Find Clades
+
+Search for specific clades:
+
+```python
+# Find by name
+matches = tree.find_clades(name="A")
+
+# Find using a dictionary
+matches = tree.find_clades({"name": "A"})
+
+# Find using a function
+matches = tree.find_clades(lambda c: c.branch_length > 0.5)
+```
+
+### Traversal Order
+
+Control tree traversal order:
+
+```python
+# Depth-first preorder (default)
+for clade in tree.find_clades(order="preorder"):
+    print(clade.name)
+
+# Depth-first postorder
+for clade in tree.find_clades(order="postorder"):
+    print(clade.name)
+
+# Breadth-first
+for clade in tree.find_clades(order="level"):
+    print(clade.name)
+```
+
+## Tree Manipulation
+
+### Common Ancestor
+
+Find the most recent common ancestor:
+
+```python
+mrca = tree.common_ancestor({"name": "E"}, {"name": "F"})
+print(f"MRCA: {mrca}")
+```
+
+### Tree Distances
+
+Calculate distances between nodes:
+
+```python
+# Distance from root to a clade
+dist = tree.distance("A")
+
+# Distance between two clades
+dist = tree.distance("A", "B")
+
+# Total branch length
+total_length = tree.total_branch_length()
+```
+
+### Tree Depth
+
+Get depth of all clades:
+
+```python
+# Depth by branch length
+depths = tree.depths()
+
+# Depth by number of branches
+depths = tree.depths(unit_branch_lengths=True)
+
+for clade, depth in depths.items():
+    print(f"{clade.name}: {depth}")
+```
+
+## Modifying Trees
+
+### Rerooting
+
+Change the root of the tree:
+
+```python
+# Root with an outgroup
+tree.root_with_outgroup({"name": "E"})
+
+# Root at midpoint
+tree.root_at_midpoint()
+```
+
+### Ladderize
+
+Sort clades by size:
+
+```python
+# Deepest clades last (default)
+tree.ladderize()
+
+# Deepest clades first
+tree.ladderize(reverse=True)
+```
+
+### Prune
+
+Remove a terminal clade:
+
+```python
+tree.prune({"name": "A"})
+```
+
+### Collapse
+
+Collapse a clade:
+
+```python
+# Collapse a specific clade
+clade = tree.find_clades(name="Inner1").__next__()
+tree.collapse(clade)
+
+# Collapse all internal nodes
+tree.collapse_all()
+```
+
+### Split
+
+Create new descendents:
+
+```python
+clade = tree.find_clades(name="A").__next__()
+clade.split(n=2, branch_length=0.5)
+```
+
+## Tree Properties
+
+### Check Tree Characteristics
+
+```python
+# Check if bifurcating
+if tree.is_bifurcating():
+    print("Tree is bifurcating")
+
+# Check if taxa are monophyletic
+taxa = [{"name": "A"}, {"name": "B"}]
+if tree.is_monophyletic(taxa):
+    print("Taxa are monophyletic")
+
+# Check parent-child relationship
+if tree.is_parent_of(clade):
+    print("Is parent")
+
+# Count terminals
+num_tips = tree.count_terminals()
+print(f"Number of tips: {num_tips}")
+```
+
+## Copying Trees
+
+Create a deep copy before modification:
+
+```python
+import copy
+
+tree = Phylo.read("example.xml", "phyloxml")
+newtree = copy.deepcopy(tree)
+
+# Now modify newtree without affecting tree
+newtree.ladderize()
+```
+
+## Navigation Methods
+
+### Get Path
+
+Find the path from root to a target:
+
+```python
+path = tree.get_path("A")
+for clade in path:
+    print(clade.name if clade.name else "root")
+```
+
+### Trace Between Nodes
+
+Find path between two targets:
+
+```python
+path = tree.trace("A", "B")
+for clade in path:
+    print(clade.name)
+```
+
+## Working with Clade Attributes
+
+### Accessing Attributes
+
+```python
+for clade in tree.find_clades():
+    print(f"Name: {clade.name}")
+    print(f"Branch length: {clade.branch_length}")
+    print(f"Confidence: {clade.confidence}")
+    print(f"Is terminal: {clade.is_terminal()}")
+```
+
+### PhyloXML Specific Features
+
+Convert to PhyloXML for additional features:
+
+```python
+# Convert tree to PhyloXML
+tree = tree.as_phyloxml()
+
+# Now you can set colors and widths
+tree.root.color = (128, 128, 128)  # RGB tuple
+tree.root.color = "#808080"        # Hex string
+tree.root.color = "gray"           # Color name
+
+# Set branch width
+tree.root.width = 2.0
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Choose the Right Format">
+    - Use **Newick** for simple trees with branch lengths
+    - Use **PhyloXML** when you need annotations and colors
+    - Use **Nexus** for compatibility with other phylogenetic software
+    - Use **NeXML** for modern XML-based workflows
+  </Accordion>
+
+  <Accordion title="Error Handling">
+    ```python
+    try:
+        tree = Phylo.read("file.nwk", "newick")
+    except ValueError as e:
+        print(f"Error reading tree: {e}")
+    ```
+  </Accordion>
+
+  <Accordion title="Memory Efficiency">
+    Use `parse()` instead of loading all trees at once:
+    ```python
+    for tree in Phylo.parse("large_file.xml", "phyloxml"):
+        # Process one tree at a time
+        process_tree(tree)
+    ```
+  </Accordion>
+</AccordionGroup>

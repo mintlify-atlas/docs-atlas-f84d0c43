@@ -1,0 +1,326 @@
+---
+title: Parsing Structure Files
+description: Learn how to parse PDB, mmCIF, and other structure file formats
+---
+
+Bio.PDB provides parsers for multiple structure file formats. All parsers follow a similar interface and produce Structure objects that use the SMCRA hierarchy.
+
+## PDBParser
+
+The PDBParser class reads PDB format files and creates Structure objects.
+
+### Basic Usage
+
+```python
+from Bio.PDB.PDBParser import PDBParser
+
+# Create a parser
+parser = PDBParser(PERMISSIVE=1)
+
+# Parse a structure
+structure_id = "1fat"
+filename = "pdb1fat.ent"
+structure = parser.get_structure(structure_id, filename)
+```
+
+### Parser Options
+
+The PDBParser constructor accepts several parameters:
+
+```python
+parser = PDBParser(
+    PERMISSIVE=True,      # Ignore common PDB file problems
+    get_header=False,     # Kept for compatibility (unused)
+    structure_builder=None,  # Optional custom StructureBuilder
+    QUIET=False,          # Suppress warnings
+    is_pqr=False         # Set True for PQR format files
+)
+```
+
+**PERMISSIVE mode**: When `True` (default), the parser will handle common problems in PDB files gracefully, though some atoms or residues may be missing. When `False`, a `PDBConstructionException` will be raised for any problems.
+
+**QUIET mode**: When `True`, suppresses construction warnings that might indicate problems in the PDB file.
+
+## MMCIFParser
+
+The mmCIF (macromolecular Crystallographic Information File) format is now the standard PDB archive format. It has no limitations on the number of atoms, residues, or chains.
+
+### Basic Usage
+
+```python
+from Bio.PDB.MMCIFParser import MMCIFParser
+
+# Create a parser
+parser = MMCIFParser()
+
+# Parse a structure
+structure = parser.get_structure("1fat", "1fat.cif")
+```
+
+### Parser Options
+
+```python
+parser = MMCIFParser(
+    structure_builder=None,  # Optional custom StructureBuilder
+    auth_chains=True,        # Use author chain IDs (vs. mmCIF IDs)
+    auth_residues=True,      # Use author residue numbering
+    QUIET=False,            # Suppress warnings
+    PERMISSIVE=False        # Handle file problems gracefully
+)
+```
+
+**auth_chains**: When `True` (default), uses author-assigned chain IDs. When `False`, uses mmCIF's re-assigned chain IDs.
+
+**auth_residues**: When `True` (default), uses author residue numbering with insertion codes. When `False`, uses mmCIF "label" numbering which strictly increments without insertion codes (note: non-polymers like water lack label numbers and will be skipped).
+
+### Low-Level mmCIF Access
+
+For direct access to mmCIF data, use MMCIF2Dict:
+
+```python
+from Bio.PDB.MMCIF2Dict import MMCIF2Dict
+
+# Create a dictionary mapping mmCIF tags to values
+mmcif_dict = MMCIF2Dict("1FAT.cif")
+
+# Get solvent content
+sc = mmcif_dict["_exptl_crystal.density_percent_sol"]
+
+# Get all y coordinates
+y_list = mmcif_dict["_atom_site.Cartn_y"]
+```
+
+All tags map to lists of values, even single-value items.
+
+## PQR Format
+
+PQR files contain atomic charge and radius information. Use PDBParser with the `is_pqr` flag:
+
+```python
+from Bio.PDB.PDBParser import PDBParser
+
+pqr_parser = PDBParser(PERMISSIVE=1, is_pqr=True)
+structure = pqr_parser.get_structure("1fat", "1fat.pqr")
+```
+
+## Other Formats
+
+### PDBML (PDB XML)
+
+```python
+from Bio.PDB.PDBMLParser import PDBMLParser
+
+pdbml_parser = PDBMLParser()
+structure = pdbml_parser.get_structure("1GBT.xml")
+```
+
+### MMTF Format
+
+```python
+from Bio.PDB.mmtf import MMTFParser
+
+# From file
+structure = MMTFParser.get_structure("PDB/4CUP.mmtf")
+
+# Or from PDB ID
+structure = MMTFParser.get_structure_from_url("4CUP")
+```
+
+### BinaryCIF
+
+```python
+from Bio.PDB.binary_cif import BinaryCIFParser
+
+parser = BinaryCIFParser()
+structure = parser.get_structure("1GBT", "1gbt.bcif.gz")
+```
+
+## Structure Hierarchy
+
+All parsers produce Structure objects with the same SMCRA hierarchy.
+
+### Accessing the Hierarchy
+
+```python
+# Get first model
+model = structure[0]
+
+# Get chain A from model
+chain = model["A"]
+
+# Get residue 100 from chain
+residue = chain[100]
+# Or with full ID including insertion code
+residue = chain[(" ", 100, " ")]
+
+# Get CA atom from residue
+atom = residue["CA"]
+
+# Or in one line
+atom = structure[0]["A"][100]["CA"]
+```
+
+### Parent-Child Relationships
+
+```python
+# Get child entity by ID
+child_entity = parent_entity[child_id]
+
+# Get list of all children (sorted)
+child_list = parent_entity.get_list()
+
+# Get parent from child
+parent_entity = child_entity.get_parent()
+
+# Check if entity has a child with given ID
+if entity.has_id(child_id):
+    child = entity[child_id]
+
+# Get number of children
+nr_children = len(entity)
+```
+
+### Full IDs
+
+Every entity has a full ID that traces the path from Structure to the entity:
+
+```python
+full_id = residue.get_full_id()
+print(full_id)
+# ("1abc", 0, "A", ("", 10, "A"))
+# Structure ID, Model ID, Chain ID, Residue ID
+
+# Get just the entity's own ID
+entity_id = entity.get_id()
+```
+
+## Residue IDs
+
+Residues have a three-part ID tuple:
+
+```python
+residue_id = (hetfield, resseq, icode)
+```
+
+- **hetfield**: Identifies hetero residues
+  - `" "` (blank) for standard amino acids and nucleic acids
+  - `"W"` for water molecules
+  - `"H_XXX"` for other hetero residues (e.g., `"H_GLC"` for glucose)
+- **resseq**: Sequence identifier (integer)
+- **icode**: Insertion code (string, usually blank)
+
+### Examples
+
+```python
+# Standard residue
+residue = chain[(" ", 10, " ")]  # Residue 10
+residue = chain[10]  # Shortcut when hetfield and icode are blank
+
+# Water molecule
+water = chain[("W", 10, " ")]
+
+# Hetero residue (glucose)
+glucose = chain[("H_GLC", 10, " ")]
+
+# Residue with insertion code
+residue = chain[(" ", 80, "B")]  # Residue 80B
+```
+
+## Header Information
+
+Structure objects contain header information from the file:
+
+```python
+# Access header dictionary
+resolution = structure.header["resolution"]
+keywords = structure.header["keywords"]
+
+# Available keys:
+# - name, head, deposition_date, release_date
+# - structure_method, resolution
+# - structure_reference, journal_reference, author
+# - compound (dictionary with compound info)
+# - has_missing_residues (bool)
+# - missing_residues (list of dicts)
+# - astral (domain info if present)
+```
+
+### Parse Header Directly
+
+You can parse PDB headers without creating a Structure:
+
+```python
+from Bio.PDB import parse_pdb_header
+
+with open(filename, "r") as handle:
+    header_dict = parse_pdb_header(handle)
+```
+
+**Note**: PDB headers often contain incomplete or erroneous information. For accurate metadata, prefer extracting information from mmCIF files using MMCIF2Dict.
+
+## Iterating Through Structures
+
+### All Atoms
+
+```python
+# Explicit iteration
+for model in structure:
+    for chain in model:
+        for residue in chain:
+            for atom in residue:
+                print(atom)
+
+# Using get_atoms() shortcut
+for atom in structure.get_atoms():
+    print(atom)
+```
+
+### All Residues
+
+```python
+# Iterate over residues in a model
+for residue in model.get_residues():
+    print(residue)
+
+# Or use Selection.unfold_entities
+from Bio.PDB import Selection
+res_list = Selection.unfold_entities(structure, "R")
+```
+
+### Hetero Residues Only
+
+```python
+for residue in chain.get_list():
+    residue_id = residue.get_id()
+    hetfield = residue_id[0]
+    if hetfield[0] == "H":  # Hetero residue (not water)
+        print(residue_id)
+```
+
+## Extracting Polypeptides
+
+Use PPBuilder or CaPPBuilder to extract polypeptide chains:
+
+```python
+from Bio.PDB import PPBuilder, CaPPBuilder
+
+# Using C-N distance criterion
+ppb = PPBuilder()
+for pp in ppb.build_peptides(structure):
+    print(pp.get_sequence())
+
+# Using CA-CA distance criterion
+ppb = CaPPBuilder()
+for pp in ppb.build_peptides(structure):
+    print(pp.get_sequence())
+```
+
+Polypeptide objects are lists of Residue objects and provide convenient methods:
+
+```python
+# Get sequence as Seq object
+seq = polypeptide.get_sequence()
+
+# Get list of CA atoms
+ca_list = polypeptide.get_ca_list()
+```

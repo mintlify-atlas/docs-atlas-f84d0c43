@@ -1,0 +1,286 @@
+---
+title: Bio.pairwise2
+---
+
+<Warning>
+Bio.pairwise2 has been deprecated. Please use `Bio.Align.PairwiseAligner` as a replacement.
+</Warning>
+
+Pairwise sequence alignment using a dynamic programming algorithm.
+
+This module provides functions to get global and local alignments between two sequences. A global alignment finds the best concordance between all characters in two sequences. A local alignment finds just the subsequences that align the best.
+
+## Alignment Functions
+
+Alignment functions are accessed via the `align` object and follow the naming convention:
+
+```
+pairwise2.align.<alignment_type>XX
+```
+
+Where:
+- `<alignment_type>` is either "global" or "local"
+- First `X` indicates match/mismatch parameters:
+  - `x`: No parameters (identical = 1, otherwise 0)
+  - `m`: Match and mismatch scores
+  - `d`: Dictionary with scores for character pairs
+  - `c`: Callback function returns scores
+- Second `X` indicates gap penalty parameters:
+  - `x`: No gap penalties
+  - `s`: Same open and extend gap penalties for both sequences
+  - `d`: Different penalties for each sequence
+  - `c`: Callback function returns gap penalties
+
+### Common Parameters
+
+All alignment functions accept these parameters:
+
+<ParamField path="sequenceA" type="str, Seq, or list">
+  The first sequence to align.
+</ParamField>
+
+<ParamField path="sequenceB" type="str, Seq, or list">
+  The second sequence to align.
+</ParamField>
+
+<ParamField path="penalize_extend_when_opening" type="bool">
+  Whether to count an extension penalty when opening a gap (default: False).
+</ParamField>
+
+<ParamField path="penalize_end_gaps" type="bool or tuple">
+  Whether to count the gaps at the ends of an alignment. By default, counted for global alignments but not for local ones. Can be (boolean, boolean) to specify for each sequence separately.
+</ParamField>
+
+<ParamField path="gap_char" type="str">
+  Which character to use as a gap character in the alignment returned (default: '-').
+</ParamField>
+
+<ParamField path="force_generic" type="bool">
+  Always use the generic, non-cached, dynamic programming function (default: False).
+</ParamField>
+
+<ParamField path="score_only" type="bool">
+  Only get the best score, don't recover any alignments (default: False).
+</ParamField>
+
+<ParamField path="one_alignment_only" type="bool">
+  Only recover one alignment (default: False).
+</ParamField>
+
+### Match/Mismatch Parameters
+
+#### For 'm' functions:
+
+<ParamField path="match" type="float">
+  Score for identical characters.
+</ParamField>
+
+<ParamField path="mismatch" type="float">
+  Score for non-identical characters.
+</ParamField>
+
+#### For 'd' functions:
+
+<ParamField path="match_dict" type="dict">
+  Dictionary where keys are tuples of character pairs and values are scores, e.g., ('A', 'C'): 2.5.
+</ParamField>
+
+#### For 'c' functions:
+
+<ParamField path="match_fn" type="function">
+  Callback function that takes two characters and returns the score between them.
+</ParamField>
+
+### Gap Penalty Parameters
+
+#### For 's' functions:
+
+<ParamField path="open" type="float">
+  Gap opening penalty (should be negative).
+</ParamField>
+
+<ParamField path="extend" type="float">
+  Gap extension penalty (should be negative).
+</ParamField>
+
+#### For 'd' functions:
+
+<ParamField path="openA" type="float">
+  Gap opening penalty for sequenceA (should be negative).
+</ParamField>
+
+<ParamField path="extendA" type="float">
+  Gap extension penalty for sequenceA (should be negative).
+</ParamField>
+
+<ParamField path="openB" type="float">
+  Gap opening penalty for sequenceB (should be negative).
+</ParamField>
+
+<ParamField path="extendB" type="float">
+  Gap extension penalty for sequenceB (should be negative).
+</ParamField>
+
+#### For 'c' functions:
+
+<ParamField path="gap_A_fn" type="function">
+  Callback function that takes the gap index and gap length and returns a gap penalty for sequenceA.
+</ParamField>
+
+<ParamField path="gap_B_fn" type="function">
+  Callback function that takes the gap index and gap length and returns a gap penalty for sequenceB.
+</ParamField>
+
+## Return Value
+
+Alignment functions return a list of named tuples with the following fields:
+
+- `seqA`: Aligned version of sequenceA (with gaps)
+- `seqB`: Aligned version of sequenceB (with gaps)
+- `score`: The alignment score
+- `start`: The start position of the alignment
+- `end`: The end position of the alignment
+
+## Helper Functions
+
+### format_alignment
+
+```python
+format_alignment(align1, align2, score, begin, end, full_sequences=False) -> str
+```
+
+Format the alignment prettily into a string.
+
+<ParamField path="align1" type="str">
+  The first aligned sequence.
+</ParamField>
+
+<ParamField path="align2" type="str">
+  The second aligned sequence.
+</ParamField>
+
+<ParamField path="score" type="float">
+  The alignment score.
+</ParamField>
+
+<ParamField path="begin" type="int">
+  The start position of the alignment.
+</ParamField>
+
+<ParamField path="end" type="int">
+  The end position of the alignment.
+</ParamField>
+
+<ParamField path="full_sequences" type="bool">
+  Whether to display the whole sequences including non-aligned parts (default: False).
+</ParamField>
+
+**Returns:** A formatted string representation of the alignment.
+
+## Classes
+
+### identity_match
+
+```python
+identity_match(match=1, mismatch=0)
+```
+
+Create a match function for use in an alignment.
+
+<ParamField path="match" type="float">
+  Score for equal residues (default: 1).
+</ParamField>
+
+<ParamField path="mismatch" type="float">
+  Score for unequal residues (default: 0).
+</ParamField>
+
+### dictionary_match
+
+```python
+dictionary_match(score_dict, symmetric=1)
+```
+
+Create a match function for use in an alignment.
+
+<ParamField path="score_dict" type="dict">
+  A dictionary where the keys are tuples (residue 1, residue 2) and the values are the match scores between those residues.
+</ParamField>
+
+<ParamField path="symmetric" type="int">
+  A flag that indicates whether the scores are symmetric (default: 1).
+</ParamField>
+
+### affine_penalty
+
+```python
+affine_penalty(open, extend, penalize_extend_when_opening=0)
+```
+
+Create a gap function for use in an alignment.
+
+<ParamField path="open" type="float">
+  Gap opening penalty (should be non-positive).
+</ParamField>
+
+<ParamField path="extend" type="float">
+  Gap extension penalty (should be non-positive).
+</ParamField>
+
+<ParamField path="penalize_extend_when_opening" type="int">
+  Whether to penalize extension when opening a gap (default: 0).
+</ParamField>
+
+## Example Usage
+
+```python
+from Bio import pairwise2
+from Bio.pairwise2 import format_alignment
+
+# Simple global alignment
+alignments = pairwise2.align.globalxx("ACCGT", "ACG")
+for a in alignments:
+    print(format_alignment(*a))
+
+# Global alignment with match/mismatch scores
+alignments = pairwise2.align.globalmx("ACCGT", "ACG", 2, -1)
+for a in alignments:
+    print(format_alignment(*a))
+
+# Global alignment with gap penalties
+alignments = pairwise2.align.globalms("ACCGT", "ACG", 2, -1, -0.5, -0.1)
+for a in alignments:
+    print(format_alignment(*a))
+
+# Using a substitution matrix
+from Bio.Align import substitution_matrices
+matrix = substitution_matrices.load("BLOSUM62")
+alignments = pairwise2.align.globaldx("KEVLA", "EVL", matrix)
+for a in alignments:
+    print(format_alignment(*a))
+
+# Local alignment
+alignments = pairwise2.align.localxx("ACCGT", "ACG")
+for a in alignments:
+    print(format_alignment(*a))
+```
+
+## Migration to Bio.Align.PairwiseAligner
+
+For new code, use `Bio.Align.PairwiseAligner` instead:
+
+```python
+from Bio import Align
+
+aligner = Align.PairwiseAligner()
+aligner.mode = 'global'
+aligner.match_score = 2
+aligner.mismatch_score = -1
+aligner.open_gap_score = -0.5
+aligner.extend_gap_score = -0.1
+
+alignments = aligner.align("ACCGT", "ACG")
+for alignment in alignments:
+    print(f"Score = {alignment.score}:")
+    print(alignment)
+```

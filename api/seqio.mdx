@@ -1,0 +1,385 @@
+---
+title: Bio.SeqIO
+description: API reference for the Bio.SeqIO module for reading and writing sequence files
+---
+
+# Bio.SeqIO
+
+Sequence input/output as SeqRecord objects.
+
+## Overview
+
+The `Bio.SeqIO` module provides a simple uniform interface for reading and writing sequence files in various formats. The main functions are `parse()` for reading multiple sequences and `read()` for reading a single sequence.
+
+## Functions
+
+### parse()
+
+Turn a sequence file into an iterator returning SeqRecord objects.
+
+```python
+parse(handle, format)
+```
+
+<ParamField path="handle" type="str | file handle" required>
+  File handle or filename containing sequences to parse.
+</ParamField>
+
+<ParamField path="format" type="str" required>
+  Lower case string describing the file format (e.g., "fasta", "genbank", "fastq").
+</ParamField>
+
+**Returns:** Iterator yielding `SeqRecord` objects.
+
+**Example:**
+
+```python
+from Bio import SeqIO
+
+for record in SeqIO.parse("example.fasta", "fasta"):
+    print(f"{record.id}: {len(record)} bp")
+```
+
+### read()
+
+Read a single sequence from a file.
+
+```python
+read(handle, format)
+```
+
+<ParamField path="handle" type="str | file handle" required>
+  File handle or filename.
+</ParamField>
+
+<ParamField path="format" type="str" required>
+  Lower case string describing the file format.
+</ParamField>
+
+**Returns:** `SeqRecord` object.
+
+**Raises:** `ValueError` if the file contains zero or more than one record.
+
+**Example:**
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("sequence.gb", "genbank")
+print(f"ID: {record.id}")
+print(f"Length: {len(record)} bp")
+```
+
+### write()
+
+Write sequences to a file.
+
+```python
+write(sequences, handle, format)
+```
+
+<ParamField path="sequences" type="list[SeqRecord] | SeqRecord | iterator" required>
+  A list or iterator of SeqRecord objects, or a single SeqRecord.
+</ParamField>
+
+<ParamField path="handle" type="str | file handle" required>
+  File handle or filename to write to.
+</ParamField>
+
+<ParamField path="format" type="str" required>
+  Lower case string describing the file format.
+</ParamField>
+
+**Returns:** `int` - Number of records written.
+
+**Example:**
+
+```python
+from Bio import SeqIO
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+records = [
+    SeqRecord(Seq("ATGC"), id="seq1", description="First sequence"),
+    SeqRecord(Seq("GCTA"), id="seq2", description="Second sequence")
+]
+
+SeqIO.write(records, "output.fasta", "fasta")
+```
+
+### convert()
+
+Convert between sequence file formats.
+
+```python
+convert(in_file, in_format, out_file, out_format, molecule_type=None)
+```
+
+<ParamField path="in_file" type="str | file handle" required>
+  Input file handle or filename.
+</ParamField>
+
+<ParamField path="in_format" type="str" required>
+  Input file format (lowercase string).
+</ParamField>
+
+<ParamField path="out_file" type="str | file handle" required>
+  Output file handle or filename.
+</ParamField>
+
+<ParamField path="out_format" type="str" required>
+  Output file format (lowercase string).
+</ParamField>
+
+<ParamField path="molecule_type" type="str" optional>
+  Optional molecule type ("DNA", "RNA", or "protein").
+</ParamField>
+
+**Returns:** `int` - Number of records converted.
+
+**Example:**
+
+```python
+from Bio import SeqIO
+
+count = SeqIO.convert("input.gb", "genbank", "output.fasta", "fasta")
+print(f"Converted {count} sequences")
+```
+
+### to_dict()
+
+Load sequences into a dictionary.
+
+```python
+to_dict(sequences, key_function=None)
+```
+
+<ParamField path="sequences" type="iterator | list" required>
+  Iterator or list of SeqRecord objects.
+</ParamField>
+
+<ParamField path="key_function" type="callable" optional>
+  Optional callback function to generate keys from SeqRecords. Defaults to using record.id.
+</ParamField>
+
+**Returns:** `dict` - Dictionary mapping keys to SeqRecord objects.
+
+**Raises:** `ValueError` if duplicate keys are found.
+
+**Example:**
+
+```python
+from Bio import SeqIO
+
+record_dict = SeqIO.to_dict(SeqIO.parse("sequences.fasta", "fasta"))
+print(record_dict["seq1"].seq)
+```
+
+### index()
+
+Index a sequence file for random access.
+
+```python
+index(filename, format, key_function=None)
+```
+
+<ParamField path="filename" type="str" required>
+  Name of file to be indexed.
+</ParamField>
+
+<ParamField path="format" type="str" required>
+  Lower case string describing the file format.
+</ParamField>
+
+<ParamField path="key_function" type="callable" optional>
+  Optional callback function to generate keys from record identifiers.
+</ParamField>
+
+**Returns:** Dictionary-like object providing random access to sequences.
+
+**Example:**
+
+```python
+from Bio import SeqIO
+
+record_dict = SeqIO.index("sequences.fasta", "fasta")
+print(len(record_dict))  # Number of sequences
+print(record_dict["seq1"].seq)  # Access by ID
+record_dict.close()
+```
+
+### index_db()
+
+Index multiple sequence files using SQLite.
+
+```python
+index_db(index_filename, filenames=None, format=None, key_function=None)
+```
+
+<ParamField path="index_filename" type="str" required>
+  SQLite database filename for the index.
+</ParamField>
+
+<ParamField path="filenames" type="list[str] | str" optional>
+  List of sequence files to index, or a single filename.
+</ParamField>
+
+<ParamField path="format" type="str" optional>
+  Lower case string describing the file format.
+</ParamField>
+
+<ParamField path="key_function" type="callable" optional>
+  Optional callback function to generate keys from record identifiers.
+</ParamField>
+
+**Returns:** Dictionary-like object providing random access to sequences across multiple files.
+
+**Example:**
+
+```python
+from Bio import SeqIO
+
+files = ["file1.fasta", "file2.fasta"]
+records = SeqIO.index_db("my_index.idx", files, "fasta")
+print(len(records))
+records.close()
+```
+
+## Supported File Formats
+
+### Input/Output Formats
+
+Formats that support both reading and writing:
+
+- **fasta** - FASTA format
+- **fastq** - FASTQ format with PHRED quality scores
+- **fastq-sanger** - Alias for fastq
+- **genbank** / **gb** - GenBank format
+- **embl** - EMBL format
+- **seqxml** - SeqXML format
+- **tab** - Simple tab-delimited format
+
+### Input-Only Formats
+
+Formats that can only be read:
+
+- **abi** - ABI sequencing trace files
+- **ace** - ACE assembly files
+- **swiss** - SwissProt/UniProt text format
+- **uniprot-xml** - UniProt XML format
+- **pdb-seqres** - PDB sequence from header
+- **pdb-atom** - PDB sequence from ATOM records
+- **snapgene** - SnapGene format
+
+### Alignment Formats
+
+These formats are primarily handled by Bio.AlignIO but can also be read as individual sequences:
+
+- **clustal** - Clustal alignment format
+- **phylip** - PHYLIP alignment format
+- **stockholm** - Stockholm alignment format
+- **nexus** - NEXUS format
+
+## Examples
+
+### Reading FASTA Files
+
+```python
+from Bio import SeqIO
+
+for record in SeqIO.parse("sequences.fasta", "fasta"):
+    print(f"ID: {record.id}")
+    print(f"Sequence: {record.seq}")
+    print(f"Length: {len(record)}")
+    print()
+```
+
+### Reading GenBank Files
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("genome.gb", "genbank")
+print(f"Accession: {record.id}")
+print(f"Organism: {record.annotations.get('organism', 'Unknown')}")
+print(f"Number of features: {len(record.features)}")
+
+for feature in record.features:
+    if feature.type == "CDS":
+        print(f"CDS at {feature.location}")
+```
+
+### Reading FASTQ Files
+
+```python
+from Bio import SeqIO
+
+for record in SeqIO.parse("reads.fastq", "fastq"):
+    print(f"ID: {record.id}")
+    print(f"Sequence: {record.seq}")
+    print(f"Quality: {record.letter_annotations['phred_quality'][:10]}...")
+```
+
+### Writing Sequences
+
+```python
+from Bio import SeqIO
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+records = []
+for i in range(5):
+    seq = Seq("ATGC" * 10)
+    record = SeqRecord(seq, id=f"seq{i}", description=f"Sequence {i}")
+    records.append(record)
+
+SeqIO.write(records, "output.fasta", "fasta")
+```
+
+### Format Conversion
+
+```python
+from Bio import SeqIO
+
+# Convert GenBank to FASTA
+SeqIO.convert("input.gb", "genbank", "output.fasta", "fasta")
+
+# Convert FASTQ to FASTA
+SeqIO.convert("reads.fastq", "fastq", "sequences.fasta", "fasta")
+```
+
+### Filtering Sequences
+
+```python
+from Bio import SeqIO
+
+def filter_long_sequences(records, min_length):
+    for record in records:
+        if len(record) >= min_length:
+            yield record
+
+input_records = SeqIO.parse("sequences.fasta", "fasta")
+long_records = filter_long_sequences(input_records, min_length=100)
+SeqIO.write(long_records, "long_sequences.fasta", "fasta")
+```
+
+### Random Access with Indexing
+
+```python
+from Bio import SeqIO
+
+record_index = SeqIO.index("large_file.fasta", "fasta")
+print(f"Total sequences: {len(record_index)}")
+
+# Access specific sequences without loading the whole file
+if "seq123" in record_index:
+    print(record_index["seq123"].seq)
+
+record_index.close()
+```
+
+## See Also
+
+- [Bio.SeqRecord](/api/seqrecord) - Sequence record objects
+- [Bio.Seq](/api/seq) - Sequence objects
+- [Bio.AlignIO](/api/alignio) - Alignment file I/O

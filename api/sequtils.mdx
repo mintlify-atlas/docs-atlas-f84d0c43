@@ -1,0 +1,366 @@
+---
+title: Bio.SeqUtils
+description: Utility functions for sequence analysis
+---
+
+The `Bio.SeqUtils` module provides various utility functions for analyzing and manipulating biological sequences, including GC content calculation, molecular weight determination, codon usage analysis, and sequence conversions.
+
+## GC Content Functions
+
+### gc_fraction()
+
+Calculate GC content as a fraction (0 to 1).
+
+```python
+from Bio.SeqUtils import gc_fraction
+
+seq = "ACTGACTG"
+print(gc_fraction(seq))  # 0.5
+```
+
+**Parameters:**
+
+- `seq` (str): DNA or RNA sequence
+- `ambiguous` (str, optional): How to handle ambiguous nucleotides
+  - `"remove"` (default): Only count unambiguous nucleotides
+  - `"ignore"`: Count unambiguous as GC, include all in length
+  - `"weighted"`: Use weighted values for ambiguous nucleotides
+
+**Returns:** Float between 0 and 1
+
+**Source:** `Bio/SeqUtils/__init__.py:53`
+
+### GC123()
+
+Calculate GC content for total sequence and each codon position.
+
+```python
+from Bio.SeqUtils import GC123
+
+seq = "ACTGTN"
+total, pos1, pos2, pos3 = GC123(seq)
+print(f"Total: {total}%, Pos1: {pos1}%, Pos2: {pos2}%, Pos3: {pos3}%")
+```
+
+**Parameters:**
+
+- `seq` (str): DNA sequence
+
+**Returns:** Tuple of (total GC%, position 1 GC%, position 2 GC%, position 3 GC%)
+
+**Source:** `Bio/SeqUtils/__init__.py:150`
+
+### GC_skew()
+
+Calculate GC skew (G-C)/(G+C) in sliding windows.
+
+```python
+from Bio.SeqUtils import GC_skew
+
+seq = "ATGCGCATGCGC" * 10
+skew_values = GC_skew(seq, window=20)
+for i, skew in enumerate(skew_values):
+    print(f"Window {i}: {skew:.3f}")
+```
+
+**Parameters:**
+
+- `seq` (str): DNA or RNA sequence
+- `window` (int, optional): Window size in bases (default: 100)
+
+**Returns:** List of skew ratios (floats)
+
+**Source:** `Bio/SeqUtils/__init__.py:192`
+
+## Molecular Weight
+
+### molecular_weight()
+
+Calculate molecular mass of DNA, RNA, or protein sequences.
+
+```python
+from Bio.SeqUtils import molecular_weight
+from Bio.Seq import Seq
+
+# DNA
+dna_seq = "AGC"
+print(f"DNA: {molecular_weight(dna_seq, 'DNA'):.2f} Da")
+
+# RNA
+rna_seq = "AGC"
+print(f"RNA: {molecular_weight(rna_seq, 'RNA'):.2f} Da")
+
+# Protein
+prot_seq = "AGC"
+print(f"Protein: {molecular_weight(prot_seq, 'protein'):.2f} Da")
+
+# Double-stranded DNA
+print(f"dsDNA: {molecular_weight(dna_seq, 'DNA', double_stranded=True):.2f} Da")
+
+# Circular DNA
+print(f"Circular: {molecular_weight(dna_seq, 'DNA', circular=True):.2f} Da")
+```
+
+**Parameters:**
+
+- `seq` (str, Seq, or SeqRecord): Sequence to analyze
+- `seq_type` (str, optional): "DNA", "RNA", or "protein" (default: "DNA")
+- `double_stranded` (bool, optional): Calculate for double-stranded molecule (default: False)
+- `circular` (bool, optional): Is molecule circular (default: False)
+- `monoisotopic` (bool, optional): Use monoisotopic mass tables (default: False)
+
+**Returns:** Float (molecular weight in Daltons)
+
+**Note:** Only unambiguous letters are allowed. Nucleotide sequences assumed to have 5' phosphate.
+
+**Source:** `Bio/SeqUtils/__init__.py:420`
+
+## Sequence Conversion
+
+### seq3()
+
+Convert protein sequence from one-letter to three-letter code.
+
+```python
+from Bio.SeqUtils import seq3
+
+prot = "MAIVMGRWKGAR*"
+print(seq3(prot))
+# MetAlaIleValMetGlyArgTrpLysGlyAlaArgTer
+
+# Custom termination code
+print(seq3(prot, custom_map={'*': '***'}))
+# MetAlaIleValMetGlyArgTrpLysGlyAlaArg***
+
+# Custom undefined code
+print(seq3("MAI-VWK", undef_code="---"))
+# MetAlaIle---ValTrpLys
+```
+
+**Parameters:**
+
+- `seq` (str, Seq, or MutableSeq): Protein sequence in one-letter code
+- `custom_map` (dict, optional): Custom translations (default: `{"*": "Ter"}`)
+- `undef_code` (str, optional): Code for unknown characters (default: "Xaa")
+
+**Returns:** String in three-letter code
+
+**Source:** `Bio/SeqUtils/__init__.py:309`
+
+### seq1()
+
+Convert protein sequence from three-letter to one-letter code.
+
+```python
+from Bio.SeqUtils import seq1
+
+prot = "MetAlaIleValMetGlyArgTrpLysGlyAlaArgTer"
+print(seq1(prot))  # MAIVMGRWKGAR*
+
+# Case insensitive
+print(seq1("METalaIlEVal"))  # MAIV
+
+# Custom codes
+print(seq1("MetAla***", custom_map={'***': '*'}))  # MA*
+```
+
+**Parameters:**
+
+- `seq` (str, Seq, or MutableSeq): Protein sequence in three-letter code
+- `custom_map` (dict, optional): Custom translations (default: `{"Ter": "*"}`)
+- `undef_code` (str, optional): Code for unknown characters (default: "X")
+
+**Returns:** String in one-letter code
+
+**Source:** `Bio/SeqUtils/__init__.py:360`
+
+## Six-Frame Translation
+
+### six_frame_translations()
+
+Return formatted string showing six-frame translation with GC content.
+
+```python
+from Bio.SeqUtils import six_frame_translations
+
+seq = "AUGGCCAUUGUAAUGGGCCGCUGA"
+print(six_frame_translations(seq))
+```
+
+**Parameters:**
+
+- `seq` (str): DNA or RNA sequence
+- `genetic_code` (int, optional): Genetic code table to use (default: 1)
+
+**Returns:** Formatted string with six-frame translation
+
+**Source:** `Bio/SeqUtils/__init__.py:503`
+
+## Sequence Search
+
+### nt_search()
+
+Search for DNA subsequence using ambiguous IUPAC codes.
+
+```python
+from Bio.SeqUtils import nt_search
+
+seq = "ATGCATGCATGC"
+result = nt_search(seq, "ATG")
+print(result)  # ['ATG', 0, 4, 8]
+
+# With ambiguous codes
+result = nt_search(seq, "ATNC")  # N = any nucleotide
+print(result)
+```
+
+**Parameters:**
+
+- `seq` (str): Sequence to search in
+- `subseq` (str): Subsequence to search for (can include IUPAC ambiguous codes)
+
+**Returns:** List with [pattern, position1, position2, ...]
+
+**Source:** `Bio/SeqUtils/__init__.py:277`
+
+## Codon Adaptation Index
+
+### CodonAdaptationIndex
+
+Calculate and optimize based on codon usage.
+
+```python
+from Bio.SeqUtils import CodonAdaptationIndex
+from Bio import SeqIO
+
+# Build index from highly expressed genes
+reference_genes = list(SeqIO.parse("highly_expressed.fasta", "fasta"))
+cai = CodonAdaptationIndex(reference_genes)
+
+# Calculate CAI for a sequence
+test_seq = "ATGTACGCTAGC..."
+cai_value = cai.calculate(test_seq)
+print(f"CAI: {cai_value:.3f}")
+
+# Optimize a sequence
+optimized = cai.optimize(test_seq, seq_type="DNA")
+print(f"Optimized: {optimized}")
+```
+
+**Constructor Parameters:**
+
+- `sequences`: Iterable of DNA sequences (strings, Seq, or SeqRecord objects)
+- `table` (CodonTable, optional): Genetic code table (default: standard code)
+
+**Methods:**
+
+**calculate(sequence)**
+
+Calculate CAI value for a DNA sequence.
+
+- **Parameters:** `sequence` (str, Seq, or SeqRecord)
+- **Returns:** Float (CAI value)
+
+**optimize(sequence, seq_type, strict)**
+
+Return codon-optimized DNA sequence using only preferred codons.
+
+- **Parameters:**
+  - `sequence`: DNA, RNA, or protein sequence
+  - `seq_type` (str, optional): "DNA", "RNA", or "protein" (default: "DNA")
+  - `strict` (bool, optional): Raise exception if multiple codons equally preferred (default: True)
+- **Returns:** Seq object with optimized DNA sequence
+
+**Source:** `Bio/SeqUtils/__init__.py:578`
+
+## ProtParam - Protein Analysis
+
+### ProteinAnalysis
+
+Analyze physical and chemical properties of proteins.
+
+```python
+from Bio.SeqUtils.ProtParam import ProteinAnalysis
+
+seq = "MAEGEITTFTALTEKFNLPPGNYKKPKLLYCSNGGHFLRILPDGTVDGTRDRSDQHIQLQLSAESVGEVYIKSTET"
+analyzed_seq = ProteinAnalysis(seq)
+
+print(f"Molecular weight: {analyzed_seq.molecular_weight():.2f}")
+print(f"Aromaticity: {analyzed_seq.aromaticity():.3f}")
+print(f"Instability index: {analyzed_seq.instability_index():.2f}")
+print(f"Isoelectric point: {analyzed_seq.isoelectric_point():.2f}")
+print(f"Gravy: {analyzed_seq.gravy():.3f}")
+print(f"Charge at pH 7: {analyzed_seq.charge_at_pH(7.0):.2f}")
+
+# Secondary structure fractions
+helix, turn, sheet = analyzed_seq.secondary_structure_fraction()
+print(f"Helix: {helix:.2%}, Turn: {turn:.2%}, Sheet: {sheet:.2%}")
+```
+
+**Source:** `Bio/SeqUtils/ProtParam.py`
+
+## Melting Temperature
+
+### MeltingTemp
+
+Calculate DNA melting temperature.
+
+```python
+from Bio.SeqUtils.MeltingTemp import Tm_NN, Tm_GC
+from Bio.Seq import Seq
+
+seq = Seq("ATGCGTACGTA")
+
+# Nearest-neighbor method
+tm_nn = Tm_NN(seq)
+print(f"Tm (NN): {tm_nn:.1f}°C")
+
+# GC content method  
+tm_gc = Tm_GC(seq)
+print(f"Tm (GC): {tm_gc:.1f}°C")
+```
+
+**Source:** `Bio/SeqUtils/MeltingTemp.py`
+
+## Example
+
+```python
+from Bio.SeqUtils import (
+    gc_fraction, GC123, molecular_weight,
+    seq3, seq1, nt_search
+)
+from Bio.Seq import Seq
+
+# DNA sequence analysis
+seq = "ATGCGCATGCGCATGC"
+
+print("GC Content Analysis:")
+print(f"GC fraction: {gc_fraction(seq):.2%}")
+total, p1, p2, p3 = GC123(seq)
+print(f"GC by position - Total: {total:.1f}%, P1: {p1:.1f}%, P2: {p2:.1f}%, P3: {p3:.1f}%")
+
+print("\nMolecular Weight:")
+print(f"Single-stranded: {molecular_weight(seq, 'DNA'):.2f} Da")
+print(f"Double-stranded: {molecular_weight(seq, 'DNA', double_stranded=True):.2f} Da")
+
+print("\nSequence Search:")
+result = nt_search(seq, "ATG")
+print(f"Pattern: {result[0]}")
+print(f"Positions: {result[1:]}")
+
+# Protein conversion
+prot = "MAIVMGRW"
+print("\nProtein Conversion:")
+three_letter = seq3(prot)
+print(f"Three-letter: {three_letter}")
+one_letter = seq1(three_letter)
+print(f"Back to one-letter: {one_letter}")
+
+# Codon usage
+from Bio.SeqUtils import CodonAdaptationIndex
+
+reference = ["ATGTACGCT", "ATGTTTGCC", "ATGTATGCA"]
+cai = CodonAdaptationIndex(reference)
+test = "ATGTACGCT"
+print(f"\nCAI value: {cai.calculate(test):.3f}")
+```

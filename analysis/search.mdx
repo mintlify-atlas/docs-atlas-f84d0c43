@@ -1,0 +1,409 @@
+---
+title: "SearchIO Module"
+description: "Parse sequence search results from BLAST, HMMER, and other tools with a unified interface"
+---
+
+## Overview
+
+The `Bio.SearchIO` module provides a unified interface for parsing output from various sequence search programs including BLAST, HMMER, BLAT, Exonerate, and others. It offers a consistent API similar to `SeqIO` and `AlignIO`.
+
+## Key Concepts
+
+### Object Hierarchy
+
+SearchIO organizes search results in a four-level hierarchy:
+
+1. **QueryResult** - Represents a single query search
+2. **Hit** - Represents a database hit (match)
+3. **HSP** - High-scoring segment pair (alignment region)
+4. **HSPFragment** - Contiguous alignment within an HSP
+
+```python
+from Bio import SearchIO
+
+# Parse search results
+qresults = SearchIO.parse("blast_output.xml", "blast-xml")
+
+for qresult in qresults:              # QueryResult
+    for hit in qresult:                # Hit
+        for hsp in hit:                # HSP
+            for fragment in hsp:       # HSPFragment
+                print(fragment.query_start)
+```
+
+## Supported Formats
+
+### Parsing and Indexing
+
+Formats that support both parsing and indexing:
+
+- **blast-tab** - BLAST tabular output (with or without comments)
+- **blast-xml** - BLAST XML output
+- **blat-psl** - BLAT PSL format
+- **hmmer3-tab** - HMMER3 table output
+- **hmmer3-domtab** - HMMER3 domain table output
+
+### Parse-Only Formats
+
+Formats that only support parsing:
+
+- **exonerate-text**, **exonerate-vulgar**, **exonerate-cigar** - Exonerate formats
+- **fasta-m10** - FASTA -m 10 output
+- **hmmer3-text**, **hmmer2-text** - HMMER text output
+- **infernal-tab**, **infernal-text** - Infernal output
+
+## Basic Operations
+
+### Parsing Results
+
+The `parse()` function iterates over search results:
+
+```python
+from Bio import SearchIO
+
+# Parse BLAST XML output
+for qresult in SearchIO.parse("blast_results.xml", "blast-xml"):
+    print(f"Query: {qresult.id}")
+    print(f"Hits: {len(qresult)}")
+    
+    for hit in qresult:
+        print(f"  {hit.id}: E-value {hit.hsps[0].evalue}")
+```
+
+### Reading Single Query
+
+Use `read()` for files with exactly one query:
+
+```python
+from Bio import SearchIO
+
+qresult = SearchIO.read("single_query.xml", "blast-xml")
+print(f"Query ID: {qresult.id}")
+print(f"Description: {qresult.description}")
+print(f"Number of hits: {len(qresult)}")
+```
+
+### Indexing Large Files
+
+Index large files for random access:
+
+```python
+from Bio import SearchIO
+
+# Create an index
+idx = SearchIO.index("large_blast.xml", "blast-xml")
+
+print(f"Total queries: {len(idx)}")
+print(f"Query IDs: {list(idx.keys())[:5]}")
+
+# Access specific query
+qresult = idx["query_12345"]
+print(f"Hits for query_12345: {len(qresult)}")
+
+idx.close()
+```
+
+## QueryResult Objects
+
+### Attributes
+
+QueryResult objects contain information about the query:
+
+```python
+from Bio import SearchIO
+
+qresult = SearchIO.read("blast_output.xml", "blast-xml")
+
+print(qresult.id)                    # Query ID
+print(qresult.description)           # Query description
+print(qresult.seq_len)               # Query sequence length
+print(qresult.program)               # Search program (e.g., 'blastn')
+print(qresult.version)               # Program version
+print(qresult.target)                # Target database
+```
+
+### Accessing Hits
+
+Multiple ways to access hits:
+
+```python
+# Iterate over hits
+for hit in qresult:
+    print(hit.id)
+
+# Index by position
+first_hit = qresult[0]
+
+# Slice hits
+top_three = qresult[:3]
+
+# Filter hits
+good_hits = qresult.hit_filter(lambda hit: hit.hsps[0].evalue < 0.001)
+```
+
+## Hit Objects
+
+### Attributes
+
+Hit objects represent database matches:
+
+```python
+hit = qresult[0]
+
+print(hit.id)              # Hit ID
+print(hit.description)     # Hit description  
+print(hit.accession)       # Accession number
+print(hit.seq_len)         # Hit sequence length
+print(len(hit.hsps))       # Number of HSPs
+```
+
+### Accessing HSPs
+
+```python
+# Get best HSP (lowest E-value)
+best_hsp = hit[0]
+
+# Iterate over all HSPs
+for hsp in hit.hsps:
+    print(f"E-value: {hsp.evalue}")
+    print(f"Score: {hsp.bitscore}")
+
+# Filter HSPs by identity
+high_identity = hit.hsp_filter(lambda hsp: hsp.ident_pct > 95)
+```
+
+## HSP Objects
+
+### Attributes
+
+HSP objects contain alignment information:
+
+```python
+hsp = hit.hsps[0]
+
+# Scores and statistics
+print(hsp.evalue)          # E-value
+print(hsp.bitscore)        # Bit score
+print(hsp.bitscore_raw)    # Raw score
+
+# Identity and similarity
+print(hsp.ident_num)       # Number of identities
+print(hsp.ident_pct)       # Percent identity
+print(hsp.pos_num)         # Number of positives
+print(hsp.gap_num)         # Number of gaps
+
+# Alignment details
+print(hsp.aln_span)        # Alignment length
+print(hsp.query_start)     # Query start position
+print(hsp.query_end)       # Query end position
+print(hsp.hit_start)       # Hit start position
+print(hsp.hit_end)         # Hit end position
+```
+
+### Alignment Sequences
+
+Access the aligned sequences:
+
+```python
+hsp = hit.hsps[0]
+
+# Get alignment as MultipleSeqAlignment
+aln = hsp.aln
+print(aln)
+
+# Access query and hit sequences
+query_seq = hsp.query
+hit_seq = hsp.hit
+
+print(f"Query: {query_seq.seq}")
+print(f"Hit:   {hit_seq.seq}")
+```
+
+## Filtering and Selecting
+
+### Filter by E-value
+
+```python
+from Bio import SearchIO
+
+qresult = SearchIO.read("blast_results.xml", "blast-xml")
+
+# Filter hits by E-value
+significant_hits = qresult.hit_filter(
+    lambda hit: hit.hsps[0].evalue < 1e-5
+)
+
+print(f"Total hits: {len(qresult)}")
+print(f"Significant hits: {len(significant_hits)}")
+```
+
+### Filter by Identity
+
+```python
+# Keep only high-identity hits
+high_identity_hits = qresult.hit_filter(
+    lambda hit: hit.hsps[0].ident_pct > 90.0
+)
+
+for hit in high_identity_hits:
+    hsp = hit.hsps[0]
+    print(f"{hit.id}: {hsp.ident_pct:.1f}% identity")
+```
+
+### Select Top Hits
+
+```python
+# Get top 10 hits by bit score
+top_hits = sorted(
+    qresult,
+    key=lambda hit: hit.hsps[0].bitscore,
+    reverse=True
+)[:10]
+
+for i, hit in enumerate(top_hits, 1):
+    print(f"{i}. {hit.id}: {hit.hsps[0].bitscore}")
+```
+
+## Converting Formats
+
+### Write to Different Format
+
+```python
+from Bio import SearchIO
+
+# Parse BLAST XML
+qresults = SearchIO.parse("blast_results.xml", "blast-xml")
+
+# Write to BLAST tabular format
+SearchIO.write(qresults, "blast_results.tab", "blast-tab")
+```
+
+### Convert Between Formats
+
+```python
+from Bio import SearchIO
+
+# Convert BLAST XML to tabular format
+SearchIO.convert(
+    "blast_results.xml", "blast-xml",
+    "blast_results.tab", "blast-tab",
+    out_kwargs={"comments": True}
+)
+```
+
+## BLAST-Specific Features
+
+### Parse BLAST Tabular Output
+
+```python
+from Bio import SearchIO
+
+# Parse tabular output with comments
+for qresult in SearchIO.parse("blast.tab", "blast-tab", comments=True):
+    print(qresult.id)
+    for hit in qresult:
+        print(f"  {hit.id}: {hit.hsps[0].evalue}")
+```
+
+### Access BLAST-Specific Attributes
+
+```python
+from Bio import SearchIO
+
+qresult = SearchIO.read("blast_results.xml", "blast-xml")
+
+# BLAST parameters
+print(f"Database: {qresult.target}")
+print(f"Matrix: {qresult.param_matrix}")
+print(f"Gap costs: {qresult.param_gap_open}, {qresult.param_gap_extend}")
+print(f"E-value threshold: {qresult.param_expect}")
+
+# Database statistics
+print(f"Database size: {qresult.stat_db_num} sequences")
+print(f"Database length: {qresult.stat_db_len} residues")
+```
+
+## HMMER-Specific Features
+
+### Parse HMMER3 Output
+
+```python
+from Bio import SearchIO
+
+# Parse HMMER3 text output
+for qresult in SearchIO.parse("hmmer_output.txt", "hmmer3-text"):
+    print(f"Query: {qresult.id}")
+    for hit in qresult:
+        print(f"  {hit.id}: {hit.description}")
+        for hsp in hit.hsps:
+            print(f"    Domain {hsp.domain_index}: E-value {hsp.evalue}")
+```
+
+### Parse HMMER Domain Table
+
+```python
+from Bio import SearchIO
+
+# For hmmsearch or phmmer
+qresults = SearchIO.parse("hmmsearch.domtab", "hmmsearch3-domtab")
+
+# For hmmscan
+qresults = SearchIO.parse("hmmscan.domtab", "hmmscan3-domtab")
+
+for qresult in qresults:
+    for hit in qresult:
+        print(f"{hit.id}: {len(hit.hsps)} domains")
+```
+
+## Complete Example
+
+```python
+from Bio import SearchIO
+
+# Parse BLAST results
+qresult = SearchIO.read("blast_output.xml", "blast-xml")
+
+print(f"Query: {qresult.id}")
+print(f"Description: {qresult.description}")
+print(f"Total hits: {len(qresult)}\n")
+
+# Filter significant hits (E-value < 0.001)
+significant = qresult.hit_filter(lambda h: h.hsps[0].evalue < 0.001)
+
+print(f"Significant hits: {len(significant)}\n")
+
+# Show details of top 5 hits
+for i, hit in enumerate(significant[:5], 1):
+    hsp = hit.hsps[0]  # Best HSP
+    
+    print(f"Hit {i}: {hit.id}")
+    print(f"  Description: {hit.description[:60]}...")
+    print(f"  Length: {hit.seq_len}")
+    print(f"  E-value: {hsp.evalue:.2e}")
+    print(f"  Bit score: {hsp.bitscore:.1f}")
+    print(f"  Identity: {hsp.ident_num}/{hsp.aln_span} ({hsp.ident_pct:.1f}%)")
+    print(f"  Query range: {hsp.query_start}-{hsp.query_end}")
+    print(f"  Hit range: {hsp.hit_start}-{hsp.hit_end}")
+    print()
+
+# Write filtered results to new file
+SearchIO.write(significant, "significant_hits.xml", "blast-xml")
+```
+
+## Coordinate System
+
+<Note>
+SearchIO uses Python's zero-based, half-open coordinate system:
+
+- Start coordinates begin at 0 (not 1)
+- End coordinates are exclusive (not included)
+- This matches Python's string slicing convention
+
+When writing output, coordinates are converted back to the format's native system.
+</Note>
+
+## See Also
+
+- [BLAST Searches](/analysis/blast) - Using NCBIWWW and NCBIXML
+- [Sequence Alignments](/align/overview) - Working with alignments
+- [SearchIO documentation](https://biopython.org/docs/latest/api/Bio.SearchIO.html) - Full API reference

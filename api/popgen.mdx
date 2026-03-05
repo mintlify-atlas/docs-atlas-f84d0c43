@@ -1,0 +1,349 @@
+---
+title: Bio.PopGen
+description: Population genetics and genomics tools
+icon: dna
+---
+
+The `Bio.PopGen` module provides tools for population genetics and genomics analysis.
+
+## Overview
+
+Bio.PopGen currently focuses on working with GenePop, a widely-used population genetics software package and file format.
+
+```python
+from Bio.PopGen import GenePop
+
+# Read GenePop file
+with open("population_data.gen") as handle:
+    record = GenePop.read(handle)
+
+print(f"Populations: {len(record.populations)}")
+print(f"Loci: {len(record.loci_list)}")
+```
+
+## GenePop Module
+
+The `Bio.PopGen.GenePop` module provides classes and functions for working with GenePop format files.
+
+GenePop format is documented at: http://wbiomed.curtin.edu.au/genepop/help_input.html
+
+### read()
+
+Parse a GenePop file and return a Record object.
+
+```python
+read(handle) -> Record
+```
+
+**Parameters:**
+- `handle` - File-like object containing GenePop data
+
+**Returns:** `Record` object with parsed data
+
+**Example:**
+```python
+from Bio.PopGen import GenePop
+
+with open("data.gen") as f:
+    record = GenePop.read(f)
+```
+
+## Record Class
+
+Holds information from a GenePop file.
+
+### Attributes
+
+- `marker_len` - `int` - Marker length (2 or 3 digit code per allele)
+- `comment_line` - `str` - Comment line from file header
+- `loci_list` - `list[str]` - List of locus names
+- `pop_list` - `list[str]` - List of population names
+- `populations` - `list` - List of population data
+
+### Population Data Structure
+
+The `populations` attribute contains one element per population. Each element is a list of individuals.
+
+Each individual is a tuple: `(name, allele_list)`
+
+Each allele list contains tuples of alleles (2 per marker for diploids, 1 for haploids).
+
+**Example structure:**
+```python
+[
+    [  # Population 1
+        ('Ind1', [(1,2),    (3,3), (200,201)]),
+        ('Ind2', [(2,None), (3,3), (None,None)]),
+    ],
+    [  # Population 2
+        ('Other1', [(1,1),  (4,3), (200,200)]),
+    ]
+]
+```
+
+Missing alleles are represented as `None`.
+
+### Methods
+
+#### `__str__()`
+
+Reconstruct GenePop textual representation.
+
+```python
+str(record) -> str
+```
+
+**Returns:** GenePop formatted string
+
+**Example:**
+```python
+from Bio.PopGen import GenePop
+
+with open("input.gen") as f:
+    record = GenePop.read(f)
+
+# Write to new file
+with open("output.gen", "w") as f:
+    f.write(str(record))
+```
+
+#### `split_in_pops()`
+
+Split a record into separate records, one per population.
+
+```python
+split_in_pops(pop_names: list[str]) -> dict[str, Record]
+```
+
+**Parameters:**
+- `pop_names` - Population names to use as dictionary keys
+
+**Returns:** Dictionary mapping population names to Record objects (each with single population)
+
+**Example:**
+```python
+pop_names = ["PopA", "PopB", "PopC"]
+pop_records = record.split_in_pops(pop_names)
+
+# Work with individual populations
+popA_record = pop_records["PopA"]
+```
+
+#### `split_in_loci()`
+
+Split a record into separate records, one per locus.
+
+```python
+split_in_loci(gp) -> dict[str, Record]
+```
+
+**Returns:** Dictionary mapping locus names to Record objects (each with single locus)
+
+**Example:**
+```python
+locus_records = record.split_in_loci(record)
+
+# Work with individual loci
+for locus_name, locus_record in locus_records.items():
+    print(f"Locus {locus_name}: {len(locus_record.populations)} populations")
+```
+
+#### `remove_population()`
+
+Remove a population by position.
+
+```python
+remove_population(pos: int) -> None
+```
+
+**Parameters:**
+- `pos` - Population index (0-based)
+
+#### `remove_locus_by_position()`
+
+Remove a locus by position.
+
+```python
+remove_locus_by_position(pos: int) -> None
+```
+
+**Parameters:**
+- `pos` - Locus index (0-based)
+
+#### `remove_locus_by_name()`
+
+Remove a locus by name.
+
+```python
+remove_locus_by_name(name: str) -> None
+```
+
+**Parameters:**
+- `name` - Locus name
+
+## Example Usage
+
+### Reading GenePop Files
+
+```python
+from Bio.PopGen import GenePop
+
+# Read file
+with open("microsatellite_data.gen") as handle:
+    record = GenePop.read(handle)
+
+# Examine data
+print(f"Comment: {record.comment_line}")
+print(f"Loci: {record.loci_list}")
+print(f"Number of populations: {len(record.populations)}")
+print(f"Marker length: {record.marker_len}")
+
+# Access population data
+for i, pop in enumerate(record.populations):
+    print(f"Population {i+1}: {len(pop)} individuals")
+    for name, alleles in pop:
+        print(f"  {name}: {alleles}")
+```
+
+### Filtering Data
+
+```python
+from Bio.PopGen import GenePop
+
+with open("data.gen") as f:
+    record = GenePop.read(f)
+
+# Remove a specific population
+record.remove_population(0)  # Remove first population
+
+# Remove loci with missing data
+for i, locus in enumerate(record.loci_list):
+    # Check for missing data in this locus
+    has_missing = False
+    for pop in record.populations:
+        for name, alleles in pop:
+            if alleles[i] == (None, None):
+                has_missing = True
+                break
+        if has_missing:
+            break
+    
+    if has_missing:
+        record.remove_locus_by_name(locus)
+
+# Save filtered data
+with open("filtered.gen", "w") as f:
+    f.write(str(record))
+```
+
+### Working with Individual Populations
+
+```python
+from Bio.PopGen import GenePop
+
+with open("data.gen") as f:
+    record = GenePop.read(f)
+
+# Split into separate population files
+pop_names = [f"Pop{i+1}" for i in range(len(record.populations))]
+pop_records = record.split_in_pops(pop_names)
+
+for pop_name, pop_record in pop_records.items():
+    filename = f"{pop_name}.gen"
+    with open(filename, "w") as f:
+        f.write(str(pop_record))
+    print(f"Saved {pop_name} to {filename}")
+```
+
+### Analyzing Loci Separately
+
+```python
+from Bio.PopGen import GenePop
+
+with open("data.gen") as f:
+    record = GenePop.read(f)
+
+# Get individual locus records
+locus_records = record.split_in_loci(record)
+
+# Analyze each locus
+for locus_name, locus_record in locus_records.items():
+    # Count alleles at this locus
+    allele_counts = {}
+    
+    for pop in locus_record.populations:
+        for name, alleles in pop:
+            for allele in alleles[0]:  # First (only) locus
+                if allele is not None:
+                    allele_counts[allele] = allele_counts.get(allele, 0) + 1
+    
+    print(f"Locus {locus_name}:")
+    print(f"  Alleles: {sorted(allele_counts.keys())}")
+    print(f"  Most common: {max(allele_counts, key=allele_counts.get)}")
+```
+
+### Creating GenePop Files
+
+```python
+from Bio.PopGen.GenePop import Record
+
+# Create a new record
+record = Record()
+record.comment_line = "My population study"
+record.marker_len = 3
+record.loci_list = ["Locus1", "Locus2", "Locus3"]
+
+# Add populations
+pop1 = [
+    ("Ind1", [(100, 102), (201, 201), (305, 308)]),
+    ("Ind2", [(102, 104), (201, 203), (308, 308)]),
+]
+
+pop2 = [
+    ("Ind3", [(100, 100), (203, 203), (305, 311)]),
+    ("Ind4", [(102, 102), (201, 201), (308, 311)]),
+]
+
+record.populations = [pop1, pop2]
+
+# Save to file
+with open("new_data.gen", "w") as f:
+    f.write(str(record))
+```
+
+## Notes
+
+<Warning>
+Population names in GenePop files are not always reliable. It is recommended to refer to populations by their index rather than name.
+</Warning>
+
+<Note>
+GenePop supports both diploid (2 alleles per marker) and haploid (1 allele per marker) data. The format is automatically detected based on the allele string length.
+</Note>
+
+## File Format Details
+
+GenePop files have the following structure:
+
+1. Comment line (any text)
+2. Locus names (one per line or space-separated)
+3. Population separator (`Pop`)
+4. Individual data: `name, allele1allele2 allele1allele2 ...`
+5. Repeat population separator and individuals for each population
+
+**Example:**
+```
+Microsatellite data from lake populations
+Locus1 Locus2 Locus3
+Pop
+Fish001, 100102 201203 305308
+Fish002, 102104 201201 308311
+Pop  
+Fish003, 100100 203203 305305
+Fish004, 102102 201201 308308
+```
+
+## See Also
+
+- [Bio.SeqIO](/api/seqio) - Reading sequence files
+- [Bio.Phylo](/api/phylo) - Phylogenetic analysis

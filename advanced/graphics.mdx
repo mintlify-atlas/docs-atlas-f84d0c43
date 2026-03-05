@@ -1,0 +1,334 @@
+---
+title: Graphics and Genome Diagrams
+description: Create genome diagrams and visualizations with Bio.Graphics
+---
+
+The `Bio.Graphics` module provides tools for creating publication-quality genome diagrams and other biological visualizations using ReportLab.
+
+## Requirements
+
+Bio.Graphics requires the ReportLab library:
+
+```bash
+pip install reportlab
+```
+
+## GenomeDiagram
+
+GenomeDiagram is the main tool for creating linear and circular genome diagrams with tracks showing features, graphs, and cross-links.
+
+### Basic Workflow
+
+Creating a genome diagram follows this pattern:
+
+1. Create a `Diagram` object
+2. Add `Track` objects to the diagram
+3. Add `FeatureSet` or `GraphSet` objects to each track
+4. Add features or data points
+5. Draw and save the diagram
+
+### Simple Linear Diagram
+
+```python
+from Bio.Graphics.GenomeDiagram import Diagram, Track, FeatureSet
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+from reportlab.lib import colors
+from reportlab.lib.units import cm
+
+# Create diagram
+gdd = Diagram(
+    "My Diagram",
+    circular=False,
+    pagesize=(20*cm, 10*cm)
+)
+
+# Add a track
+track = gdd.new_track(1, greytrack=True, name="Features")
+
+# Add a feature set
+feature_set = track.new_set()
+
+# Add features
+for start, end, strand, name, color in [
+    (25, 125, +1, "Gene A", colors.red),
+    (150, 250, None, "Region B", colors.orange),
+    (275, 375, -1, "Gene C", colors.blue)
+]:
+    feature = SeqFeature(SimpleLocation(start, end, strand=strand))
+    feature_set.add_feature(
+        feature,
+        name=name,
+        color=color,
+        label=True,
+        sigil="ARROW"
+    )
+
+# Draw and save
+gdd.draw(
+    format="linear",
+    start=0,
+    end=400,
+    fragments=1
+)
+gdd.write("linear_diagram.pdf", "PDF")
+```
+
+### Circular Diagram
+
+```python
+from Bio.Graphics.GenomeDiagram import Diagram
+
+# Create circular diagram
+gdd = Diagram(
+    "Plasmid Map",
+    circular=True,
+    pagesize=(20*cm, 20*cm)
+)
+
+# Add tracks and features (same as above)
+track = gdd.new_track(1)
+feature_set = track.new_set()
+
+# ... add features ...
+
+# Draw as circle
+gdd.draw(
+    tracklines=False,
+    pagesize=(15*cm, 15*cm),
+    circular=True,
+    circle_core=0.5  # Leave 50% empty in center
+)
+gdd.write("circular_diagram.pdf", "PDF")
+```
+
+### Adding Graph Data
+
+You can plot numerical data (like GC content) alongside features:
+
+```python
+import math
+from Bio.Graphics.GenomeDiagram import Diagram, GraphSet
+
+# Create diagram and track
+gdd = Diagram("Test Diagram", circular=False)
+track = gdd.new_track(1, greytrack=False)
+
+# Add graph set
+graph_set = track.new_set("graph")
+
+# Create some data (e.g., sin wave)
+points = 1000
+scale = math.pi * 2.0 / points
+data = [(x, math.sin(x * scale)) for x in range(points)]
+
+# Add line graph
+graph_set.new_graph(
+    data,
+    "Sin Wave",
+    style="line",
+    color="red",
+    center=0
+)
+
+gdd.draw(
+    format="linear",
+    start=0,
+    end=points,
+    fragments=1
+)
+gdd.write("graph_diagram.pdf", "PDF")
+```
+
+### Feature Sigils
+
+GenomeDiagram supports multiple sigil styles for features:
+
+- `"BOX"` - Simple rectangular box
+- `"ARROW"` - Arrow showing directionality (default)
+- `"OCTO"` - Octagonal shape
+- `"JAGGY"` - Jagged edge
+- `"BIGARROW"` - Large arrow
+
+```python
+feature_set.add_feature(
+    feature,
+    sigil="BIGARROW",
+    color=colors.blue,
+    label=True,
+    label_size=12,
+    label_angle=45
+)
+```
+
+### Cross-Links Between Features
+
+You can draw links between features on different tracks:
+
+```python
+from Bio.Graphics.GenomeDiagram import CrossLink
+
+# Create two tracks
+track1 = gdd.new_track(1)
+track2 = gdd.new_track(2)
+
+# Add cross-link between positions
+crosslink = CrossLink(
+    (track1, 100, 200),  # Track, start, end
+    (track2, 300, 400),
+    color=colors.lightblue,
+    border=colors.blue
+)
+gdd.cross_track_links.append(crosslink)
+```
+
+### Output Formats
+
+GenomeDiagram can export to multiple formats:
+
+```python
+# PDF (vector)
+gdd.write("diagram.pdf", "PDF")
+
+# PNG (requires reportlab.graphics.renderPM)
+gdd.write("diagram.png", "PNG")
+
+# SVG (vector)
+gdd.write("diagram.svg", "SVG")
+
+# PostScript
+gdd.write("diagram.ps", "PS")
+```
+
+## Other Graphics Tools
+
+### Chromosome Diagrams
+
+The `Bio.Graphics.BasicChromosome` module provides tools for drawing chromosome ideograms:
+
+```python
+from Bio.Graphics import BasicChromosome
+
+# Create chromosomes with banding patterns
+# See Bio.Graphics.BasicChromosome for details
+```
+
+### Comparative Scatter Plots
+
+The `Bio.Graphics.Comparative` module provides comparative visualization:
+
+```python
+from Bio.Graphics.Comparative import ComparativeScatterPlot
+import random
+
+# Create scatter plot
+compare_plot = ComparativeScatterPlot()
+
+# Generate random data points
+points = []
+for _ in range(100):
+    x = random.randint(0, 200)
+    y = random.randint(0, 200)
+    points.append((x, y))
+
+compare_plot.display_info = [points]
+compare_plot.draw_to_file("scatter.pdf", "Comparison Plot")
+```
+
+### Color Utilities
+
+The `ColorTranslator` class helps convert between color formats:
+
+```python
+from Bio.Graphics.GenomeDiagram import ColorTranslator
+
+translator = ColorTranslator()
+
+# Convert RGB tuple (0-1 range)
+color1 = translator.translate((0.5, 0.5, 0.5))
+
+# Convert RGB tuple (0-255 range)
+color2 = translator.translate((128, 128, 128))
+
+# Use Artemis color scheme
+color3 = translator.artemis_color(7)
+```
+
+## Working with SeqRecords
+
+GenomeDiagram integrates seamlessly with SeqRecord objects:
+
+```python
+from Bio import SeqIO
+from Bio.Graphics.GenomeDiagram import Diagram
+
+# Read GenBank file
+record = SeqIO.read("sequence.gb", "genbank")
+
+# Create diagram
+gdd = Diagram(record.id)
+track = gdd.new_track(1)
+feature_set = track.new_set()
+
+# Add all features from the record
+for feature in record.features:
+    if feature.type != "source":  # Skip source feature
+        # Color by feature type
+        color = colors.blue if feature.type == "CDS" else colors.green
+        feature_set.add_feature(
+            feature,
+            color=color,
+            label=True
+        )
+
+gdd.draw(
+    format="linear",
+    start=0,
+    end=len(record),
+    fragments=1
+)
+gdd.write(f"{record.id}_diagram.pdf", "PDF")
+```
+
+## Common Parameters
+
+### Diagram Parameters
+
+- `name` - Diagram identifier
+- `format` - `"circular"` or `"linear"`
+- `pagesize` - Page size (e.g., `"A4"`, `(width, height)`)
+- `circular` - Boolean for circular genomes
+- `circle_core` - Proportion of radius to leave empty (0-1)
+- `fragments` - Number of fragments for linear diagrams
+- `tracklines` - Boolean to show track guidelines
+
+### Track Parameters
+
+- `greytrack` - Boolean to show grey background
+- `name` - Track label
+- `greytrack_labels` - Position for track labels (0=left, 1=right)
+- `height` - Track height proportion
+
+### Feature Parameters
+
+- `color` - Fill color
+- `border` - Border color
+- `sigil` - Feature shape
+- `label` - Boolean to show label
+- `label_size` - Font size for labels
+- `label_angle` - Label rotation angle
+- `label_position` - `"start"`, `"middle"`, or `"end"`
+
+## Best Practices
+
+1. **Use vector formats (PDF, SVG) for publications** - they scale without quality loss
+2. **Adjust track heights** to emphasize important data
+3. **Use consistent color schemes** for related features
+4. **Keep labels readable** - avoid overcrowding
+5. **Test both linear and circular** views for circular genomes
+6. **Use fragments** for long sequences in linear diagrams
+
+## Related Modules
+
+- [Sequence I/O](/core/seqio) - Reading GenBank files with features
+- [SeqRecord](/core/seqrecord) - Working with annotated sequences
+- [Bio.SeqFeature](/core/seqfeature) - Feature annotations

@@ -1,0 +1,133 @@
+---
+title: Bio.PDB Overview
+description: Introduction to the Bio.PDB module for working with protein structures
+---
+
+Bio.PDB is a Biopython module that focuses on working with crystal structures of biological macromolecules. It provides tools for parsing structure files, accessing atomic data, and performing structural analysis.
+
+## Key Features
+
+Bio.PDB provides comprehensive functionality for structural biology:
+
+- **Multiple format support**: PDB, mmCIF, PDBML, MMTF, PQR, and BinaryCIF formats
+- **SMCRA hierarchy**: Structure/Model/Chain/Residue/Atom architecture
+- **Structural analysis**: Distance measurements, angles, torsions, and contacts
+- **Superimposition**: Structural alignment and RMSD calculation
+- **Integration**: Works with external tools like DSSP and NACCESS
+
+## SMCRA Architecture
+
+Bio.PDB uses the SMCRA (Structure/Model/Chain/Residue/Atom) architecture to represent macromolecular structures:
+
+```
+Structure
+  └─ Model(s)
+      └─ Chain(s)
+          └─ Residue(s)
+              └─ Atom(s)
+```
+
+This hierarchical organization reflects how structural biologists think about protein structures:
+
+- A **Structure** consists of models
+- A **Model** consists of chains (typically one model for crystal structures, multiple for NMR)
+- A **Chain** consists of residues
+- A **Residue** consists of atoms
+
+## Quick Start
+
+Here's a simple example of parsing a PDB file and accessing its contents:
+
+```python
+from Bio.PDB import PDBParser
+
+# Create a parser
+parser = PDBParser(PERMISSIVE=1)
+
+# Parse a structure
+structure = parser.get_structure("1fat", "pdb1fat.ent")
+
+# Access the hierarchy
+model = structure[0]
+chain = model["A"]
+residue = chain[1]
+atom = residue["CA"]
+
+print(atom.get_coord())  # Get atomic coordinates
+```
+
+## Navigating the Hierarchy
+
+You can navigate through the hierarchy using dictionary-like access:
+
+```python
+# Direct access
+atom = structure[0]["A"][100]["CA"]
+
+# Iterate through all atoms
+for model in structure:
+    for chain in model:
+        for residue in chain:
+            for atom in residue:
+                print(atom)
+
+# Or use shortcuts
+atoms = structure.get_atoms()
+for atom in atoms:
+    print(atom)
+```
+
+## Entity IDs
+
+Each level of the hierarchy uses unique IDs:
+
+- **Structure**: User-defined string (e.g., "1fat")
+- **Model**: Integer, typically 0 for crystal structures
+- **Chain**: Single character chain identifier
+- **Residue**: Tuple of (hetfield, sequence_id, insertion_code)
+- **Atom**: Atom name string (e.g., "CA")
+
+### Residue IDs
+
+Residue IDs are tuples with three elements:
+
+```python
+residue_id = (hetfield, resseq, icode)
+
+# Examples:
+(" ", 10, " ")     # Standard amino acid at position 10
+("W", 10, " ")     # Water molecule
+("H_GLC", 10, " ") # Glucose hetero residue
+```
+
+## Full IDs
+
+You can get the full hierarchical ID of any entity:
+
+```python
+full_id = residue.get_full_id()
+print(full_id)
+# Output: ("1abc", 0, "A", ("", 10, "A"))
+```
+
+This represents:
+- Structure ID: "1abc"
+- Model ID: 0
+- Chain ID: "A"
+- Residue ID: ("", 10, "A")
+
+## Required Dependencies
+
+Bio.PDB requires NumPy for all operations:
+
+```python
+import numpy as np
+```
+
+Some functionality (like NeighborSearch and SASA calculations) requires the compiled kdtrees C module, which is included with standard Biopython installations.
+
+## Next Steps
+
+- [Parsing structures](/pdb/parsing) - Learn about different parsers and file formats
+- [Analysis tools](/pdb/analysis) - Explore structural analysis capabilities
+- [Superimposition](/pdb/superimposition) - Align structures and calculate RMSD

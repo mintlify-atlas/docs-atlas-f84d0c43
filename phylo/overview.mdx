@@ -1,0 +1,151 @@
+---
+title: 'Phylogenetics with Bio.Phylo'
+description: 'Working with phylogenetic trees in Biopython'
+---
+
+## Introduction
+
+The `Bio.Phylo` module provides tools for working with phylogenetic trees. It offers a consistent API for reading, writing, analyzing, and visualizing trees from multiple file formats.
+
+## Supported File Formats
+
+`Bio.Phylo` supports the following tree file formats:
+
+- **Newick** - Simple text format for representing trees
+- **Nexus** - Rich format supporting trees and other phylogenetic data
+- **PhyloXML** - XML-based format with support for annotations and visualization
+- **NeXML** - Modern XML standard for phylogenetic data
+- **CDAO** - Comparative Data Analysis Ontology format
+
+## Basic Usage
+
+Import the module:
+
+```python
+from Bio import Phylo
+```
+
+### Reading a Tree
+
+Read a single tree from a file:
+
+```python
+tree = Phylo.read("simple.dnd", "newick")
+```
+
+### Parsing Multiple Trees
+
+If a file contains multiple trees, use `parse()` to iterate through them:
+
+```python
+trees = Phylo.parse("phyloxml_examples.xml", "phyloxml")
+for tree in trees:
+    print(tree)
+```
+
+### Writing Trees
+
+Write a tree to a file:
+
+```python
+Phylo.write(tree, "output.xml", "phyloxml")
+```
+
+### Converting Between Formats
+
+Convert a tree file from one format to another:
+
+```python
+Phylo.convert("tree.nwk", "newick", "tree.xml", "nexml")
+```
+
+## Tree Structure
+
+A phylogenetic tree consists of:
+
+- **Tree object** - Contains global information (rooted/unrooted) and a reference to the root clade
+- **Clade objects** - Represent nodes in the tree, each with:
+  - `name` - Label for the clade
+  - `branch_length` - Length of the branch leading to this clade
+  - `clades` - List of child clades
+  - `confidence` - Support value for the clade
+
+### Examining Tree Structure
+
+Print the tree hierarchy:
+
+```python
+print(tree)
+```
+
+This displays the nested structure:
+
+```
+Tree(rooted=False, weight=1.0)
+    Clade()
+        Clade()
+            Clade(name='A')
+            Clade(name='B')
+        Clade()
+            Clade(name='C')
+            Clade(name='D')
+```
+
+## Quick Visualization
+
+Create an ASCII art representation:
+
+```python
+Phylo.draw_ascii(tree)
+```
+
+Output:
+```
+                                ________________________ A
+               ________________|
+              |                |________________________ B
+      ________|
+     |        |                 ________________________ C
+     |        |________________|
+    _|                         |________________________ D
+```
+
+## Using StringIO
+
+Work with tree strings in memory:
+
+```python
+from io import StringIO
+
+handle = StringIO("(((A,B),(C,D)),(E,F,G));")
+tree = Phylo.read(handle, "newick")
+```
+
+## Key Features
+
+- **Format independence** - Work with trees regardless of source format
+- **Consistent API** - Similar to SeqIO and AlignIO modules
+- **Tree manipulation** - Search, modify, and analyze tree structures
+- **Visualization** - Draw trees with ASCII art or matplotlib
+- **Tree construction** - Build trees from alignments using distance or parsimony methods
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Reading and Writing Trees" icon="file-tree" href="/phylo/trees">
+    Learn about tree I/O operations and tree manipulation
+  </Card>
+  <Card title="Tree Construction" icon="diagram-project" href="/phylo/tree-construction">
+    Build trees from multiple sequence alignments
+  </Card>
+  <Card title="Visualization" icon="chart-tree-map" href="/phylo/visualization">
+    Draw and display phylogenetic trees
+  </Card>
+</CardGroup>
+
+## References
+
+For more details, see:
+- Talevich et al. (2012) "Bio.Phylo: A unified toolkit for processing, analyzing and visualizing phylogenetic trees in Biopython"
+- [Biopython Tutorial Chapter 13](http://biopython.org/DIST/docs/tutorial/Tutorial.html#chapter:Phylo)
+- [Phylo Cookbook](http://biopython.org/wiki/Phylo_cookbook)

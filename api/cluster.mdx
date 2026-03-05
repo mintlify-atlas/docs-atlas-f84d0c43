@@ -1,0 +1,479 @@
+---
+title: Bio.Cluster
+description: Clustering algorithms for gene expression and other data
+icon: chart-network
+---
+
+The `Bio.Cluster` module provides clustering algorithms originally designed for gene expression data but applicable to any numeric data analysis.
+
+<Note>
+Requires NumPy. Install with: `pip install numpy`
+</Note>
+
+## Overview
+
+Bio.Cluster implements common clustering methods:
+- k-means clustering
+- k-medoids clustering  
+- Hierarchical clustering
+- Self-Organizing Maps (SOM)
+
+All algorithms use the C Clustering Library for performance. The module is described in [de Hoon et al. (2004)](https://doi.org/10.1093/bioinformatics/bth078).
+
+```python
+import numpy as np
+from Bio import Cluster
+
+# Sample data: 100 items with 10 features each
+data = np.random.rand(100, 10)
+
+# K-means clustering
+clusterid, error, nfound = Cluster.kcluster(data, nclusters=5)
+print(f"Cluster assignments: {clusterid}")
+print(f"Within-cluster sum of distances: {error}")
+```
+
+## Clustering Functions
+
+### kcluster()
+
+Perform k-means or k-median clustering.
+
+```python
+kcluster(
+    data: ndarray,
+    nclusters: int = 2,
+    mask: ndarray | None = None,
+    weight: ndarray | None = None,
+    transpose: bool = False,
+    npass: int = 1,
+    method: str = "a",
+    dist: str = "e",
+    initialid: ndarray | None = None
+) -> tuple[ndarray, float, int]
+```
+
+**Parameters:**
+- `data` - nrows × ncolumns array of data values
+- `nclusters` - Number of clusters (k)
+- `mask` - nrows × ncolumns array; `mask[i,j]==0` means `data[i,j]` is missing
+- `weight` - Weights for distance calculations
+- `transpose` - If `False`: cluster rows; if `True`: cluster columns
+- `npass` - Number of times to run with different random initializations
+- `method` - Center calculation: `"a"` (mean) or `"m"` (median)
+- `dist` - Distance function (see [Distance Functions](#distance-functions))
+- `initialid` - Initial cluster assignments (makes algorithm deterministic)
+
+**Returns:**
+- `clusterid` - Cluster index for each item
+- `error` - Within-cluster sum of distances
+- `nfound` - Number of times optimal solution was found
+
+### kmedoids()
+
+Perform k-medoids clustering.
+
+```python
+kmedoids(
+    distance: ndarray | list,
+    nclusters: int = 2,
+    npass: int = 1,
+    initialid: ndarray | None = None
+) -> tuple[ndarray, float, int]
+```
+
+**Parameters:**
+- `distance` - Distance matrix (2D array, 1D array, or list of rows)
+- `nclusters` - Number of clusters (k)
+- `npass` - Number of runs with random initializations
+- `initialid` - Initial cluster assignments
+
+**Returns:**
+- `clusterid` - Cluster index for each item (medoid indices)
+- `error` - Within-cluster sum of distances
+- `nfound` - Number of times optimal solution was found
+
+**Distance Matrix Formats:**
+```python
+from numpy import array
+
+# Option 1: 2D array (only lower-left accessed)
+distance = array([[0.0, 1.1, 2.3],
+                  [1.1, 0.0, 4.5],
+                  [2.3, 4.5, 0.0]])
+
+# Option 2: 1D array of distances
+distance = array([1.1, 2.3, 4.5])
+
+# Option 3: List of rows (lower triangular)
+distance = [array([]),
+            array([1.1]),
+            array([2.3, 4.5])]
+```
+
+### treecluster()
+
+Perform hierarchical clustering.
+
+```python
+treecluster(
+    data: ndarray | None = None,
+    mask: ndarray | None = None,
+    weight: ndarray | None = None,
+    transpose: bool = False,
+    method: str = "m",
+    dist: str = "e",
+    distancematrix: ndarray | list | None = None
+) -> Tree
+```
+
+**Parameters:**
+- `data` - nrows × ncolumns array (use with `distancematrix=None`)
+- `mask` - Missing data indicators
+- `weight` - Distance calculation weights
+- `transpose` - If `False`: cluster rows; if `True`: cluster columns
+- `method` - Linkage method:
+  - `"s"` - Single linkage
+  - `"m"` - Complete (maximum) linkage (default)
+  - `"c"` - Centroid linkage
+  - `"a"` - Average linkage
+- `dist` - Distance function (see [Distance Functions](#distance-functions))
+- `distancematrix` - Precomputed distance matrix (use with `data=None`)
+
+**Returns:**
+- `Tree` object representing the hierarchical clustering
+
+<Warning>
+Either `data` or `distancematrix` must be `None`. Centroid linkage requires `data`, not `distancematrix`.
+</Warning>
+
+### somcluster()
+
+Calculate a Self-Organizing Map on a rectangular grid.
+
+```python
+somcluster(
+    data: ndarray,
+    mask: ndarray | None = None,
+    weight: ndarray | None = None,
+    transpose: bool = False,
+    nxgrid: int = 2,
+    nygrid: int = 1,
+    inittau: float = 0.02,
+    niter: int = 1,
+    dist: str = "e"
+) -> tuple[ndarray, ndarray]
+```
+
+**Parameters:**
+- `data` - nrows × ncolumns array
+- `mask` - Missing data indicators
+- `weight` - Distance calculation weights
+- `transpose` - If `False`: cluster rows; if `True`: cluster columns
+- `nxgrid` - Horizontal dimension of SOM grid
+- `nygrid` - Vertical dimension of SOM grid
+- `inittau` - Initial τ (neighborhood function)
+- `niter` - Number of iterations
+- `dist` - Distance function (see [Distance Functions](#distance-functions))
+
+**Returns:**
+- `clusterid` - Array with x,y coordinates of grid cell for each item
+- `celldata` - Array [nxgrid, nygrid, features] containing centroids
+
+### clusterdistance()
+
+Calculate distance between two clusters.
+
+```python
+clusterdistance(
+    data: ndarray,
+    mask: ndarray | None = None,
+    weight: ndarray | None = None,
+    index1: ndarray | int | None = None,
+    index2: ndarray | int | None = None,
+    method: str = "a",
+    dist: str = "e",
+    transpose: bool = False
+) -> float
+```
+
+**Parameters:**
+- `data` - nrows × ncolumns array
+- `mask` - Missing data indicators
+- `weight` - Distance calculation weights
+- `index1` - Items in first cluster (array or single int)
+- `index2` - Items in second cluster (array or single int)
+- `method` - Distance definition:
+  - `"a"` - Distance between means
+  - `"m"` - Distance between medians
+  - `"s"` - Smallest pairwise distance
+  - `"x"` - Largest pairwise distance
+  - `"v"` - Average pairwise distance
+- `dist` - Distance function (see [Distance Functions](#distance-functions))
+- `transpose` - If `False`: cluster rows; if `True`: cluster columns
+
+**Returns:** Distance between the two clusters
+
+### clustercentroids()
+
+Calculate the centroid of each cluster.
+
+```python
+clustercentroids(
+    data: ndarray,
+    mask: ndarray | None = None,
+    clusterid: ndarray | None = None,
+    method: str = "a",
+    transpose: bool = False
+) -> tuple[ndarray, ndarray]
+```
+
+**Parameters:**
+- `data` - nrows × ncolumns array
+- `mask` - Missing data indicators
+- `clusterid` - Cluster assignment for each item
+- `method` - `"a"` (mean) or `"m"` (median)
+- `transpose` - If `False`: cluster rows; if `True`: cluster columns
+
+**Returns:**
+- `cdata` - Cluster centroids (nclusters × ncolumns or nrows × nclusters)
+- `cmask` - Missing data indicators for centroids
+
+### distancematrix()
+
+Calculate pairwise distance matrix.
+
+```python
+distancematrix(
+    data: ndarray,
+    mask: ndarray | None = None,
+    weight: ndarray | None = None,
+    transpose: bool = False,
+    dist: str = "e"
+) -> list[ndarray]
+```
+
+**Parameters:**
+- `data` - nrows × ncolumns array
+- `mask` - Missing data indicators
+- `weight` - Distance calculation weights
+- `transpose` - If `False`: distances between rows; if `True`: between columns
+- `dist` - Distance function (see [Distance Functions](#distance-functions))
+
+**Returns:** List of 1D arrays forming lower triangular distance matrix
+
+**Example:**
+```python
+from Bio.Cluster import distancematrix
+import numpy as np
+
+data = np.array([[0, 1,  2,  3],
+                 [4, 5,  6,  7],
+                 [8, 9, 10, 11],
+                 [1, 2,  3,  4]])
+                 
+distances = distancematrix(data, dist='e')
+# [array([]), array([16.]), array([64., 16.]), array([1., 9., 49.])]
+```
+
+### pca()
+
+Perform Principal Component Analysis.
+
+```python
+pca(data: ndarray) -> tuple[ndarray, ndarray, ndarray, ndarray]
+```
+
+**Parameters:**
+- `data` - nrows × ncolumns array
+
+**Returns:**
+- `columnmean` - Mean of each column
+- `coordinates` - nrows × nmin array of coordinates along principal components
+- `pc` - nmin × ncolumns array of principal components
+- `eigenvalues` - Array of eigenvalues
+
+where nmin = min(nrows, ncolumns).
+
+## Tree Class
+
+Represents a hierarchical clustering tree.
+
+### Methods
+
+#### `sort()`
+
+```python
+sort(order: ndarray | None = None) -> ndarray
+```
+
+Sort the tree by switching nodes so elements tend to have increasing order values.
+
+**Returns:** Indices of elements in left-to-right order
+
+#### `cut()`
+
+```python
+cut(nclusters: int | None = None) -> ndarray
+```
+
+Divide elements into clusters by cutting the tree.
+
+**Parameters:**
+- `nclusters` - Desired number of clusters
+
+**Returns:** Array with cluster number for each element
+
+## Node Class
+
+Element of a hierarchical clustering tree.
+
+**Attributes:**
+- `left` - Index of left child (negative for nodes)
+- `right` - Index of right child (negative for nodes)
+- `distance` - Distance at which nodes were joined
+
+## Record Class
+
+Store gene expression data in Cluster/TreeView format.
+
+### Attributes
+
+- `data` - Gene expression data matrix
+- `mask` - Missing data indicators (or `None` if no missing data)
+- `geneid` - Unique gene identifiers
+- `genename` - Gene descriptions
+- `gweight` - Gene weights for distance calculations
+- `gorder` - Preferred gene order
+- `expid` - Experiment identifiers
+- `eweight` - Experiment weights
+- `eorder` - Preferred experiment order
+- `uniqid` - String used for UNIQID field
+
+### Methods
+
+#### `treecluster()`
+
+```python
+treecluster(
+    transpose: bool = False,
+    method: str = "m",
+    dist: str = "e"
+) -> Tree
+```
+
+Perform hierarchical clustering on the record.
+
+#### `kcluster()`
+
+```python
+kcluster(
+    nclusters: int = 2,
+    transpose: bool = False,
+    npass: int = 1,
+    method: str = "a",
+    dist: str = "e",
+    initialid: ndarray | None = None
+) -> tuple[ndarray, float, int]
+```
+
+Perform k-means clustering on the record.
+
+#### `save()`
+
+```python
+save(
+    jobname: str,
+    geneclusters: Tree | ndarray | None = None,
+    expclusters: Tree | ndarray | None = None
+) -> None
+```
+
+Save clustering results in TreeView format.
+
+### read()
+
+```python
+read(handle) -> Record
+```
+
+Read gene expression data from a file handle.
+
+## Distance Functions
+
+All clustering functions support these distance metrics via the `dist` parameter:
+
+- `"e"` - Euclidean distance
+- `"b"` - City Block (Manhattan) distance
+- `"c"` - Pearson correlation
+- `"a"` - Absolute value of correlation
+- `"u"` - Uncentered correlation
+- `"x"` - Absolute uncentered correlation
+- `"s"` - Spearman's rank correlation
+- `"k"` - Kendall's tau
+
+## Example Usage
+
+### K-means Clustering
+
+```python
+import numpy as np
+from Bio import Cluster
+
+# Generate sample data
+data = np.random.rand(100, 10)
+
+# Cluster into 5 groups
+clusterid, error, nfound = Cluster.kcluster(
+    data,
+    nclusters=5,
+    npass=100,  # Try 100 times with different initializations
+    method='a',  # Use mean
+    dist='e'     # Euclidean distance
+)
+
+print(f"Clusters: {clusterid}")
+print(f"Error: {error}")
+print(f"Found {nfound} times")
+```
+
+### Hierarchical Clustering
+
+```python
+from Bio import Cluster
+import numpy as np
+
+data = np.random.rand(50, 20)
+
+# Perform hierarchical clustering
+tree = Cluster.treecluster(data, method='a', dist='c')
+
+# Cut tree into 5 clusters
+clusterid = tree.cut(5)
+
+# Get dendrogram order
+order = tree.sort()
+print(f"Dendrogram order: {order}")
+```
+
+### Reading Gene Expression Data
+
+```python
+from Bio import Cluster
+
+# Read Cluster/TreeView format file
+with open("expression_data.txt") as handle:
+    record = Cluster.read(handle)
+
+print(f"Genes: {len(record.geneid)}")
+print(f"Experiments: {len(record.expid)}")
+
+# Cluster genes
+tree = record.treecluster(transpose=False, method='a', dist='c')
+record.save("clustered", geneclusters=tree)
+```
+
+## See Also
+
+- [Bio.PDB](/api/pdb) - For structural clustering
+- [Bio.SeqIO](/api/seqio) - Sequence input/output

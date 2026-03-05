@@ -1,0 +1,821 @@
+---
+title: Bio.PDB
+description: API reference for the Bio.PDB module - parsing and working with protein structures
+---
+
+The Bio.PDB module provides tools for working with macromolecular crystal structures from PDB and mmCIF files.
+
+## Parsers
+
+### PDBParser
+
+```python
+from Bio.PDB import PDBParser
+```
+
+Parse PDB files and return Structure objects.
+
+#### Constructor
+
+```python
+PDBParser(
+    PERMISSIVE=True,
+    get_header=False,
+    structure_builder=None,
+    QUIET=False,
+    is_pqr=False
+)
+```
+
+**Parameters:**
+
+- `PERMISSIVE` (bool): If True (default), exceptions in constructing the SMCRA data structure are caught, but some residues or atoms may be missing. If False, exceptions are fatal.
+- `get_header` (bool): Unused argument kept for historical compatibility.
+- `structure_builder` (StructureBuilder, optional): An optional user-implemented StructureBuilder class.
+- `QUIET` (bool): If True, warnings during construction are suppressed. If False (default), warnings are shown.
+- `is_pqr` (bool): If True, parse as PQR file format. If False (default), parse as PDB format.
+
+#### Methods
+
+##### get_structure()
+
+```python
+get_structure(id, file)
+```
+
+Parse a PDB file and return the Structure object.
+
+**Parameters:**
+
+- `id` (str): The identifier for the structure.
+- `file` (str or file handle): Path to the PDB file or an open file handle.
+
+**Returns:** Structure object
+
+**Example:**
+
+```python
+from Bio.PDB import PDBParser
+
+parser = PDBParser()
+structure = parser.get_structure("1ABC", "1abc.pdb")
+```
+
+##### get_header()
+
+```python
+get_header()
+```
+
+Return the header dictionary.
+
+**Returns:** dict - Header information from the PDB file
+
+##### get_trailer()
+
+```python
+get_trailer()
+```
+
+Return the trailer lines.
+
+**Returns:** list - Trailer lines from the PDB file
+
+### MMCIFParser
+
+```python
+from Bio.PDB import MMCIFParser
+```
+
+Parse mmCIF files and return Structure objects.
+
+#### Constructor
+
+```python
+MMCIFParser(
+    structure_builder=None,
+    auth_chains=True,
+    auth_residues=True,
+    QUIET=False,
+    PERMISSIVE=False
+)
+```
+
+**Parameters:**
+
+- `structure_builder` (StructureBuilder, optional): An optional user-implemented StructureBuilder class.
+- `auth_chains` (bool): If True (default), use author chain IDs. If False, use mmCIF label chain IDs.
+- `auth_residues` (bool): If True (default), use author residue numbering. If False, use mmCIF label residue numbering.
+- `QUIET` (bool): If True, suppress warnings. If False (default), show warnings.
+- `PERMISSIVE` (bool): If True, catch exceptions during construction. If False (default), exceptions are fatal.
+
+#### Methods
+
+##### get_structure()
+
+```python
+get_structure(structure_id, filename)
+```
+
+Parse an mmCIF file and return the Structure object.
+
+**Parameters:**
+
+- `structure_id` (str): The identifier for the structure.
+- `filename` (str or file handle): Path to the mmCIF file or an open text mode file handle.
+
+**Returns:** Structure object
+
+**Example:**
+
+```python
+from Bio.PDB import MMCIFParser
+
+parser = MMCIFParser()
+structure = parser.get_structure("1ABC", "1abc.cif")
+```
+
+### FastMMCIFParser
+
+```python
+from Bio.PDB import FastMMCIFParser
+```
+
+Fast mmCIF parser that only parses ATOM and HETATM records. Use when only coordinate information is needed.
+
+#### Constructor
+
+```python
+FastMMCIFParser(
+    structure_builder=None,
+    auth_chains=True,
+    auth_residues=True,
+    QUIET=False
+)
+```
+
+**Parameters:** Same as MMCIFParser (except PERMISSIVE)
+
+#### Methods
+
+##### get_structure()
+
+```python
+get_structure(structure_id, filename)
+```
+
+Parse an mmCIF file and return the Structure object.
+
+**Parameters:**
+
+- `structure_id` (str): The identifier for the structure.
+- `filename` (str or file handle): Path to the mmCIF file or an open file handle.
+
+**Returns:** Structure object
+
+## Structure Hierarchy
+
+Bio.PDB uses the SMCRA hierarchy: Structure, Model, Chain, Residue, Atom.
+
+### Structure
+
+```python
+from Bio.PDB.Structure import Structure
+```
+
+The top-level container representing a macromolecular structure.
+
+#### Constructor
+
+```python
+Structure(id)
+```
+
+**Parameters:**
+
+- `id` (str): Structure identifier
+
+#### Methods
+
+##### get_models()
+
+```python
+get_models()
+```
+
+Return an iterator over models.
+
+**Returns:** Iterator of Model objects
+
+##### get_chains()
+
+```python
+get_chains()
+```
+
+Return an iterator over chains from all models.
+
+**Returns:** Iterator of Chain objects
+
+##### get_residues()
+
+```python
+get_residues()
+```
+
+Return an iterator over residues from all chains.
+
+**Returns:** Iterator of Residue objects
+
+##### get_atoms()
+
+```python
+get_atoms()
+```
+
+Return an iterator over atoms from all residues.
+
+**Returns:** Iterator of Atom objects
+
+### Model
+
+```python
+from Bio.PDB.Model import Model
+```
+
+Represents a model in a structure. X-ray structures typically have one model, while NMR structures have multiple models.
+
+#### Constructor
+
+```python
+Model(id, serial_num=None)
+```
+
+**Parameters:**
+
+- `id` (int): Model identifier
+- `serial_num` (int, optional): Serial number from file
+
+#### Methods
+
+##### get_chains()
+
+```python
+get_chains()
+```
+
+Return an iterator over chains.
+
+**Returns:** Iterator of Chain objects
+
+##### get_residues()
+
+```python
+get_residues()
+```
+
+Return an iterator over residues.
+
+**Returns:** Iterator of Residue objects
+
+##### get_atoms()
+
+```python
+get_atoms()
+```
+
+Return an iterator over atoms.
+
+**Returns:** Iterator of Atom objects
+
+### Chain
+
+```python
+from Bio.PDB.Chain import Chain
+```
+
+Represents a chain in a model.
+
+#### Constructor
+
+```python
+Chain(id)
+```
+
+**Parameters:**
+
+- `id` (str): Chain identifier
+
+#### Methods
+
+##### get_residues()
+
+```python
+get_residues()
+```
+
+Return an iterator over residues.
+
+**Returns:** Iterator of Residue objects
+
+##### get_atoms()
+
+```python
+get_atoms()
+```
+
+Return an iterator over atoms from residues.
+
+**Returns:** Iterator of Atom objects
+
+##### get_unpacked_list()
+
+```python
+get_unpacked_list()
+```
+
+Return a list of undisordered residues, unpacking DisorderedResidue objects.
+
+**Returns:** list of Residue objects
+
+##### has_id()
+
+```python
+has_id(id)
+```
+
+Check if a residue with the given id is present.
+
+**Parameters:**
+
+- `id` (tuple or int): Residue id as (hetero_flag, resseq, icode) or just resseq as int
+
+**Returns:** bool
+
+### Residue
+
+```python
+from Bio.PDB.Residue import Residue
+```
+
+Represents a residue. Stores atoms.
+
+#### Constructor
+
+```python
+Residue(id, resname, segid)
+```
+
+**Parameters:**
+
+- `id` (tuple): Residue identifier as (hetero_flag, resseq, icode)
+- `resname` (str): Residue name (e.g., "ALA", "GLY")
+- `segid` (str): Segment identifier
+
+#### Methods
+
+##### get_resname()
+
+```python
+get_resname()
+```
+
+Return the residue name.
+
+**Returns:** str - Residue name
+
+##### get_atoms()
+
+```python
+get_atoms()
+```
+
+Return an iterator over atoms.
+
+**Returns:** Iterator of Atom objects
+
+##### get_unpacked_list()
+
+```python
+get_unpacked_list()
+```
+
+Return a list of all atoms, unpacking DisorderedAtom objects.
+
+**Returns:** list of Atom objects
+
+##### is_disordered()
+
+```python
+is_disordered()
+```
+
+Check if the residue contains disordered atoms.
+
+**Returns:** int - 1 if disordered, 0 otherwise
+
+##### get_segid()
+
+```python
+get_segid()
+```
+
+Return the segment identifier.
+
+**Returns:** str - Segment identifier
+
+### Atom
+
+```python
+from Bio.PDB.Atom import Atom
+```
+
+Represents an atom with coordinates and properties.
+
+#### Constructor
+
+```python
+Atom(
+    name,
+    coord,
+    bfactor,
+    occupancy,
+    altloc,
+    fullname,
+    serial_number,
+    element=None,
+    pqr_charge=None,
+    radius=None
+)
+```
+
+**Parameters:**
+
+- `name` (str): Atom name (e.g., "CA"). Spaces are stripped.
+- `coord` (numpy.ndarray): Atomic coordinates (x, y, z) as numpy array of length 3
+- `bfactor` (float or None): Isotropic B factor
+- `occupancy` (float or None): Occupancy (0.0-1.0)
+- `altloc` (str): Alternative location specifier for disordered atoms
+- `fullname` (str): Full atom name with spaces (e.g., " CA ")
+- `serial_number` (int): Atom serial number
+- `element` (str, optional): Element symbol (e.g., "C", "N")
+- `pqr_charge` (float, optional): Atom charge for PQR files
+- `radius` (float, optional): Atom radius for PQR files
+
+#### Methods
+
+##### get_coord()
+
+```python
+get_coord()
+```
+
+Return atomic coordinates.
+
+**Returns:** numpy.ndarray - Coordinates (x, y, z)
+
+##### set_coord()
+
+```python
+set_coord(coord)
+```
+
+Set atomic coordinates.
+
+**Parameters:**
+
+- `coord` (numpy.ndarray): New coordinates
+
+##### get_bfactor()
+
+```python
+get_bfactor()
+```
+
+Return B factor.
+
+**Returns:** float or None
+
+##### set_bfactor()
+
+```python
+set_bfactor(bfactor)
+```
+
+Set B factor.
+
+**Parameters:**
+
+- `bfactor` (float or None): New B factor
+
+##### get_occupancy()
+
+```python
+get_occupancy()
+```
+
+Return occupancy.
+
+**Returns:** float or None
+
+##### set_occupancy()
+
+```python
+set_occupancy(occupancy)
+```
+
+Set occupancy.
+
+**Parameters:**
+
+- `occupancy` (float or None): New occupancy
+
+##### get_altloc()
+
+```python
+get_altloc()
+```
+
+Return alternative location specifier.
+
+**Returns:** str
+
+##### get_name()
+
+```python
+get_name()
+```
+
+Return atom name.
+
+**Returns:** str
+
+##### get_fullname()
+
+```python
+get_fullname()
+```
+
+Return full atom name including spaces.
+
+**Returns:** str
+
+##### get_serial_number()
+
+```python
+get_serial_number()
+```
+
+Return serial number.
+
+**Returns:** int
+
+##### get_vector()
+
+```python
+get_vector()
+```
+
+Return coordinates as a Vector object.
+
+**Returns:** Bio.PDB.vectors.Vector
+
+##### transform()
+
+```python
+transform(rot, tran)
+```
+
+Apply rotation and translation to atomic coordinates.
+
+**Parameters:**
+
+- `rot` (numpy.ndarray): 3x3 rotation matrix (right multiplying)
+- `tran` (numpy.ndarray): Translation vector of length 3
+
+##### is_disordered()
+
+```python
+is_disordered()
+```
+
+Check if the atom is disordered.
+
+**Returns:** int - 1 if disordered, 0 otherwise
+
+## I/O Classes
+
+### PDBIO
+
+```python
+from Bio.PDB import PDBIO
+```
+
+Write Structure objects (or subsets) to PDB or PQR files.
+
+#### Constructor
+
+```python
+PDBIO(use_model_flag=0, is_pqr=False)
+```
+
+**Parameters:**
+
+- `use_model_flag` (int): If 1, force use of MODEL record in output. Default is 0.
+- `is_pqr` (bool): If True, write PQR format. If False (default), write PDB format.
+
+#### Methods
+
+##### set_structure()
+
+```python
+set_structure(pdb_object)
+```
+
+Set the structure to write. Can be a Structure, Model, Chain, Residue, or Atom.
+
+**Parameters:**
+
+- `pdb_object`: Structure object or any entity from the SMCRA hierarchy
+
+##### save()
+
+```python
+save(file, select=Select(), write_end=True, preserve_atom_numbering=False)
+```
+
+Save the structure to a file.
+
+**Parameters:**
+
+- `file` (str or file handle): Output file path or file handle
+- `select` (Select): Selection object to filter entities. Default selects everything.
+- `write_end` (bool): If True (default), write END record
+- `preserve_atom_numbering` (bool): If True, preserve original atom serial numbers. Default is False.
+
+**Example:**
+
+```python
+from Bio.PDB import PDBParser, PDBIO
+
+parser = PDBParser()
+structure = parser.get_structure("1ABC", "1abc.pdb")
+
+io = PDBIO()
+io.set_structure(structure)
+io.save("output.pdb")
+```
+
+### Select
+
+```python
+from Bio.PDB import Select
+```
+
+Base class for selective output. Subclass and override methods to filter entities.
+
+#### Methods
+
+##### accept_model()
+
+```python
+accept_model(model)
+```
+
+Return 1 to accept model for output, 0 to reject.
+
+**Parameters:**
+
+- `model` (Model): Model to evaluate
+
+**Returns:** int - 1 or 0
+
+##### accept_chain()
+
+```python
+accept_chain(chain)
+```
+
+Return 1 to accept chain for output, 0 to reject.
+
+**Parameters:**
+
+- `chain` (Chain): Chain to evaluate
+
+**Returns:** int - 1 or 0
+
+##### accept_residue()
+
+```python
+accept_residue(residue)
+```
+
+Return 1 to accept residue for output, 0 to reject.
+
+**Parameters:**
+
+- `residue` (Residue): Residue to evaluate
+
+**Returns:** int - 1 or 0
+
+##### accept_atom()
+
+```python
+accept_atom(atom)
+```
+
+Return 1 to accept atom for output, 0 to reject.
+
+**Parameters:**
+
+- `atom` (Atom): Atom to evaluate
+
+**Returns:** int - 1 or 0
+
+**Example:**
+
+```python
+from Bio.PDB import Select, PDBIO
+
+class BackboneSelect(Select):
+    def accept_atom(self, atom):
+        if atom.get_name() in ["CA", "C", "N", "O"]:
+            return 1
+        else:
+            return 0
+
+io = PDBIO()
+io.set_structure(structure)
+io.save("backbone.pdb", BackboneSelect())
+```
+
+## Superimposer
+
+```python
+from Bio.PDB import Superimposer
+```
+
+Superimpose two sets of atoms to minimize RMSD.
+
+#### Constructor
+
+```python
+Superimposer()
+```
+
+#### Methods
+
+##### set_atoms()
+
+```python
+set_atoms(fixed, moving)
+```
+
+Calculate rotation and translation to minimize RMSD between fixed and moving atom sets.
+
+**Parameters:**
+
+- `fixed` (list): List of Atom objects (fixed set)
+- `moving` (list): List of Atom objects (moving set, same length as fixed)
+
+**Raises:** PDBException if lists have different lengths
+
+##### apply()
+
+```python
+apply(atom_list)
+```
+
+Apply the calculated transformation to a list of atoms.
+
+**Parameters:**
+
+- `atom_list` (list): List of Atom objects to transform
+
+**Raises:** PDBException if no transformation has been calculated
+
+#### Attributes
+
+- `rms` (float): RMSD after calling set_atoms()
+- `rotran` (tuple): Tuple of (rotation_matrix, translation_vector) after calling set_atoms()
+
+**Example:**
+
+```python
+from Bio.PDB import PDBParser, Superimposer
+
+parser = PDBParser()
+structure1 = parser.get_structure("1ABC", "1abc.pdb")
+structure2 = parser.get_structure("2XYZ", "2xyz.pdb")
+
+# Get CA atoms
+fixed_atoms = [atom for atom in structure1.get_atoms() if atom.get_name() == "CA"]
+moving_atoms = [atom for atom in structure2.get_atoms() if atom.get_name() == "CA"]
+
+super_imposer = Superimposer()
+super_imposer.set_atoms(fixed_atoms, moving_atoms)
+print(f"RMSD: {super_imposer.rms}")
+
+# Apply to all atoms in structure2
+super_imposer.apply(list(structure2.get_atoms()))
+```

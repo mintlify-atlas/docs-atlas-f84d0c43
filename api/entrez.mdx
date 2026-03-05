@@ -1,0 +1,368 @@
+---
+title: Bio.Entrez
+description: NCBI Entrez E-utilities interface for accessing biological databases
+---
+
+## Overview
+
+The `Bio.Entrez` module provides access to NCBI's Entrez Programming Utilities (E-utilities), allowing you to search and retrieve data from various NCBI databases programmatically.
+
+**Main Entrez web page:** https://www.ncbi.nlm.nih.gov/search/
+
+**Entrez Programming Utilities documentation:** https://www.ncbi.nlm.nih.gov/books/NBK25501/
+
+## Module Variables
+
+These variables should be set before using the module:
+
+### email
+
+```python
+Bio.Entrez.email = "your.name@example.org"
+```
+
+Set the Entrez email parameter. **Required by NCBI** - they will contact you at this email if there are issues with your usage.
+
+### tool
+
+```python
+Bio.Entrez.tool = "my_script_name"
+```
+
+Set the Entrez tool parameter. Default is `"biopython"`.
+
+### api_key
+
+```python
+Bio.Entrez.api_key = "your_api_key_here"
+```
+
+Personal API key from NCBI. Without an API key, only 3 queries per second are allowed. With a valid API key, 10 queries per second are allowed.
+
+### max_tries
+
+```python
+Bio.Entrez.max_tries = 3
+```
+
+Configures how many times failed requests will be automatically retried on error. Default is 3.
+
+### sleep_between_tries
+
+```python
+Bio.Entrez.sleep_between_tries = 15
+```
+
+The delay in seconds before retrying a request on error. Default is 15.
+
+## E-Utilities Functions
+
+### efetch()
+
+```python
+efetch(db, **keywords)
+```
+
+Fetch Entrez results which are returned as a handle.
+
+Retrieves records in the requested format from a list of one or more primary IDs or from the user's environment.
+
+**See:** https://www.ncbi.nlm.nih.gov/books/NBK25499/#chapter4.EFetch
+
+**Parameters:**
+- `db` (str): Database name (e.g., "nucleotide", "protein", "pubmed")
+- `id`: Single ID (string or integer) or multiple IDs (list or comma-delimited string)
+- `rettype` (str): Retrieval type (e.g., "gb", "fasta", "xml")
+- `retmode` (str): Retrieval mode ("text" or "xml")
+
+**Returns:** Handle to the results
+
+**Example:**
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.org"
+handle = Entrez.efetch(db="nucleotide", id="AY851612", rettype="gb", retmode="text")
+data = handle.read()
+handle.close()
+```
+
+### esearch()
+
+```python
+esearch(db, term, **keywds)
+```
+
+Run an Entrez search and return a handle to the results.
+
+Searches and retrieves primary IDs (for use in EFetch, ELink and ESummary) and term translations.
+
+**See:** https://www.ncbi.nlm.nih.gov/books/NBK25499/#chapter4.ESearch
+
+**Parameters:**
+- `db` (str): Database name
+- `term` (str): Search term
+- `retmax` (int): Maximum number of IDs to return
+- `idtype` (str): Type of ID to return
+
+**Returns:** Handle to XML results
+
+**Example:**
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.org"
+handle = Entrez.esearch(db="nucleotide", term="opuntia[ORGN]", retmax=10)
+record = Entrez.read(handle)
+handle.close()
+print(record["IdList"])
+```
+
+### epost()
+
+```python
+epost(db, **keywds)
+```
+
+Post a file of identifiers for future use.
+
+Posts a file containing a list of UIDs for future use in the user's environment with subsequent search strategies.
+
+**See:** https://www.ncbi.nlm.nih.gov/books/NBK25499/#chapter4.EPost
+
+**Parameters:**
+- `db` (str): Database name
+- `id`: List of IDs to post
+
+**Returns:** Handle to the results
+
+### elink()
+
+```python
+elink(**keywds)
+```
+
+Check for linked external articles and return a handle.
+
+Checks for the existence of external or Related Articles links from a list of one or more primary IDs.
+
+**See:** https://www.ncbi.nlm.nih.gov/books/NBK25499/#chapter4.ELink
+
+**Parameters:**
+- `dbfrom` (str): Source database
+- `id`: Source UIDs (list of strings/integers preferred for one-to-one mapping)
+- `db` (str): Target database
+- `linkname` (str): Type of link (e.g., "pubmed_pubmed")
+
+**Returns:** Handle to the results (XML by default)
+
+**Example:**
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.org"
+handle = Entrez.elink(dbfrom="pubmed", id="19304878", linkname="pubmed_pubmed")
+record = Entrez.read(handle)
+handle.close()
+```
+
+### einfo()
+
+```python
+einfo(**keywds)
+```
+
+Return a summary of the Entrez databases as a results handle.
+
+Provides field names, index term counts, last update, and available links for each Entrez database.
+
+**See:** https://www.ncbi.nlm.nih.gov/books/NBK25499/#chapter4.EInfo
+
+**Parameters:**
+- `db` (str, optional): Specific database name. If omitted, returns list of all databases.
+
+**Returns:** Handle to XML results
+
+**Example:**
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.org"
+record = Entrez.read(Entrez.einfo())
+print(record["DbList"])  # List all available databases
+```
+
+### esummary()
+
+```python
+esummary(**keywds)
+```
+
+Retrieve document summaries as a results handle.
+
+Retrieves document summaries from a list of primary IDs or from the user's environment.
+
+**See:** https://www.ncbi.nlm.nih.gov/books/NBK25499/#chapter4.ESummary
+
+**Parameters:**
+- `db` (str): Database name
+- `id`: List of UIDs
+
+**Returns:** Handle to XML results
+
+**Example:**
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.org"
+handle = Entrez.esummary(db="structure", id="19923")
+record = Entrez.read(handle)
+handle.close()
+print(record[0]["PdbDescr"])
+```
+
+### egquery()
+
+```python
+egquery(**keywds)
+```
+
+Provides Entrez database counts in XML for a single search using Global Query.
+
+**Parameters:**
+- `term` (str): Search term
+
+**Returns:** Handle to XML results
+
+### espell()
+
+```python
+espell(**keywds)
+```
+
+Retrieve spelling suggestions.
+
+**See:** https://www.ncbi.nlm.nih.gov/books/NBK25499/#chapter4.ESpell
+
+**Parameters:**
+- `term` (str): Term to check spelling
+- `db` (str, optional): Database context
+
+**Returns:** Handle to XML results
+
+**Example:**
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.org"
+record = Entrez.read(Entrez.espell(term="biopythooon"))
+print(record["CorrectedQuery"])  # "biopython"
+```
+
+### ecitmatch()
+
+```python
+ecitmatch(**keywds)
+```
+
+Retrieve PMIDs for input citation strings.
+
+Retrieves PubMed IDs (PMIDs) that correspond to a set of input citation strings.
+
+**See:** https://www.ncbi.nlm.nih.gov/books/NBK25499/#chapter4.ECitMatch
+
+**Parameters:**
+- `db` (str): Should be "pubmed"
+- `bdata`: List of citation dictionaries or pre-formatted string
+
+**Returns:** Handle to plain text results
+
+**Example:**
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.org"
+citation = {
+    "journal_title": "proc natl acad sci u s a",
+    "year": "1991",
+    "volume": "88",
+    "first_page": "3248",
+    "author_name": "mann bj",
+    "key": "citation_1"
+}
+handle = Entrez.ecitmatch(db="pubmed", bdata=[citation])
+result = handle.read()
+handle.close()
+```
+
+## Parsing Functions
+
+### read()
+
+```python
+read(source, validate=True, escape=False, ignore_errors=False)
+```
+
+Parse an XML file from the NCBI Entrez Utilities into Python objects.
+
+Parses XML files returned by Entrez, creating a multilevel data structure of Python lists and dictionaries.
+
+**Parameters:**
+- `source`: File handle opened in binary mode, or filename
+- `validate` (bool): Validate XML against DTD. Default True
+- `escape` (bool): Replace invalid HTML characters with escape codes. Default False
+- `ignore_errors` (bool): Store errors as ErrorElement items instead of raising exception. Default False
+
+**Returns:** Python dictionary or list
+
+**Example:**
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.org"
+handle = Entrez.esearch(db="nucleotide", term="biopython")
+record = Entrez.read(handle)
+handle.close()
+print(record["Count"])
+print(record["IdList"])
+```
+
+### parse()
+
+```python
+parse(source, validate=True, escape=False, ignore_errors=False)
+```
+
+Parse XML file from NCBI Entrez Utilities into Python objects (generator).
+
+Similar to `read()`, but returns a generator that yields records one by one. Particularly useful for large files with multiple records.
+
+**Parameters:** Same as `read()`
+
+**Returns:** Generator yielding Python dictionaries
+
+**Example:**
+```python
+from Bio import Entrez
+Entrez.email = "your.name@example.org"
+handle = Entrez.efetch(db="taxonomy", id="9615,9685", retmode="xml")
+records = Entrez.parse(handle)
+for record in records:
+    print(record["TaxId"], record["ScientificName"])
+handle.close()
+```
+
+## Notes
+
+### ID Parameters
+
+The `epost`, `efetch`, and `esummary` functions accept an "id" parameter that can be:
+- A single ID as a string or integer
+- Multiple IDs as a list of strings/integers
+- A single string with comma-delimited IDs
+
+### Rate Limiting
+
+All functions automatically respect NCBI rate limits:
+- **Without API key:** 3 requests per second
+- **With API key:** 10 requests per second
+
+Failed requests are automatically retried up to `max_tries` times with `sleep_between_tries` seconds between attempts.
+
+### HTTP Methods
+
+HTTP POST is automatically used instead of GET when:
+- There are over 200 identifiers
+- The URL would exceed 1000 characters

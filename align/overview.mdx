@@ -1,0 +1,128 @@
+---
+title: Sequence Alignment Overview
+description: Introduction to sequence alignment capabilities in Biopython
+---
+
+Biopython provides comprehensive support for sequence alignment through the `Bio.Align` module, handling both pairwise and multiple sequence alignments.
+
+## What is Sequence Alignment?
+
+Sequence alignment is the process of arranging sequences (DNA, RNA, or protein) to identify regions of similarity. These similarities may indicate functional, structural, or evolutionary relationships between sequences.
+
+## Key Components
+
+### Pairwise Alignment
+
+Pairwise sequence alignment aligns two sequences to find the optimal similarity score:
+
+```python
+from Bio import Align
+
+aligner = Align.PairwiseAligner()
+aligner.match_score = 1.0
+aligner.mismatch_score = -1.0
+aligner.gap_score = -2.0
+
+target = "GAACTTT"
+query = "GATTT"
+
+alignments = aligner.align(target, query)
+for alignment in alignments:
+    print(alignment)
+```
+
+See the [Pairwise Alignment](/align/pairwise) page for detailed information.
+
+### Multiple Sequence Alignment
+
+Multiple sequence alignments (MSAs) align three or more sequences simultaneously:
+
+```python
+from Bio import AlignIO
+
+alignment = AlignIO.read("example.aln", "clustal")
+print(f"Alignment with {len(alignment)} sequences")
+print(f"Length: {alignment.get_alignment_length()}")
+```
+
+See the [Multiple Alignment](/align/multiple) page for more details.
+
+## Alignment Algorithms
+
+Biopython supports several alignment algorithms:
+
+- **Needleman-Wunsch**: Global alignment algorithm
+- **Smith-Waterman**: Local alignment algorithm  
+- **Gotoh**: Three-state algorithm with affine gap penalties
+- **Waterman-Smith-Beyer**: Extended global/local alignment
+
+## File Format Support
+
+The `Bio.AlignIO` module reads and writes many alignment formats:
+
+- CLUSTAL
+- FASTA
+- PHYLIP (standard, sequential, and relaxed)
+- Stockholm/PFAM
+- NEXUS
+- EMBOSS
+- MSF
+- MAF
+- Mauve
+
+## Creating Alignments
+
+You can create alignments programmatically:
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+
+a = SeqRecord(Seq("ACTGCTAGCTAG"), id="Alpha")
+b = SeqRecord(Seq("ACT-CTAGCTAG"), id="Beta")
+c = SeqRecord(Seq("ACTGCTAGDTAG"), id="Gamma")
+
+alignment = MultipleSeqAlignment([a, b, c])
+print(alignment)
+```
+
+## Common Operations
+
+### Calculating Alignment Score
+
+```python
+from Bio import Align
+
+aligner = Align.PairwiseAligner()
+score = aligner.score("ACGT", "ACAT")
+print(f"Alignment score: {score}")
+```
+
+### Slicing Alignments
+
+```python
+# Get specific rows
+sub_alignment = alignment[1:3]
+
+# Get specific columns
+column = alignment[:, 5]
+
+# Get a region
+region = alignment[1:3, 5:10]
+```
+
+### Converting Formats
+
+```python
+from Bio import AlignIO
+
+# Convert Stockholm to FASTA
+AlignIO.convert("input.sth", "stockholm", "output.fasta", "fasta")
+```
+
+## Next Steps
+
+- Learn about [Pairwise Alignment](/align/pairwise) with PairwiseAligner
+- Explore [Multiple Sequence Alignment](/align/multiple) with AlignIO
+- Understand [Substitution Matrices](/align/substitution-matrices) for scoring

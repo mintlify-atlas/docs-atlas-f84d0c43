@@ -1,0 +1,308 @@
+---
+title: Bio.Align
+---
+
+Module for dealing with sequence alignments.
+
+## Classes
+
+### MultipleSeqAlignment
+
+```python
+MultipleSeqAlignment(records, alphabet=None, annotations=None, column_annotations=None)
+```
+
+Represents a classical multiple sequence alignment (MSA).
+
+A collection of sequences (usually shown as rows) which are all the same length (usually with gap characters for insertions or padding). The data can then be regarded as a matrix of letters, with well defined columns.
+
+<ParamField path="records" type="list">
+  A list (or iterator) of SeqRecord objects, whose sequences are all the same length. This may be an empty list.
+</ParamField>
+
+<ParamField path="alphabet" type="None">
+  For backward compatibility only; its value should always be None.
+</ParamField>
+
+<ParamField path="annotations" type="dict">
+  Information about the whole alignment (dictionary).
+</ParamField>
+
+<ParamField path="column_annotations" type="dict">
+  Per column annotation (restricted dictionary). This holds Python sequences (lists, strings, tuples) whose length matches the number of columns. A typical use would be a secondary structure consensus string.
+</ParamField>
+
+#### Methods
+
+##### get_alignment_length()
+
+```python
+get_alignment_length() -> int
+```
+
+Return the maximum length of the alignment.
+
+All objects in the alignment should have the same length. This function will go through and find this length by finding the maximum length of sequences in the alignment.
+
+**Returns:** The length of the alignment (number of columns).
+
+##### extend(records)
+
+```python
+extend(records)
+```
+
+Add more SeqRecord objects to the alignment as rows.
+
+<ParamField path="records" type="iterable">
+  An iterable of SeqRecord objects to add to the alignment. They must all have the same length as the original alignment.
+</ParamField>
+
+##### append(record)
+
+```python
+append(record)
+```
+
+Add one more SeqRecord object to the alignment as a new row.
+
+<ParamField path="record" type="SeqRecord">
+  A SeqRecord object to add. This must have the same length as the original alignment (unless this is the first record).
+</ParamField>
+
+##### sort(key=None, reverse=False)
+
+```python
+sort(key=None, reverse=False)
+```
+
+Sort the rows (SeqRecord objects) of the alignment in place.
+
+This sorts the rows alphabetically using the SeqRecord object id by default. The sorting can be controlled by supplying a key function which must map each SeqRecord to a sort value.
+
+<ParamField path="key" type="function">
+  Optional key function that maps each SeqRecord to a sort value.
+</ParamField>
+
+<ParamField path="reverse" type="bool">
+  If True, sort in reverse order.
+</ParamField>
+
+#### Properties
+
+##### substitutions
+
+```python
+substitutions -> Array
+```
+
+Return an Array with the number of substitutions of letters in the alignment.
+
+The matrix is symmetric, with counts divided equally on both sides of the diagonal. Any weights associated with the sequences are taken into account when calculating the substitution matrix.
+
+##### alignment
+
+```python
+alignment -> Alignment
+```
+
+Return an Alignment object based on the MultipleSeqAlignment object.
+
+### Alignment
+
+```python
+Alignment(sequences, coordinates=None)
+```
+
+Represents a sequence alignment.
+
+An Alignment object has a `.sequences` attribute storing the sequences (Seq, MutableSeq, SeqRecord, or string objects) that were aligned, as well as a `.coordinates` attribute storing the sequence coordinates defining the alignment as a NumPy array.
+
+<ParamField path="sequences" type="list">
+  A list of the sequences (Seq, MutableSeq, SeqRecord, or string objects) that were aligned.
+</ParamField>
+
+<ParamField path="coordinates" type="numpy.ndarray">
+  The sequence coordinates that define the alignment. If None (the default value), assume that the sequences align to each other without any gaps.
+</ParamField>
+
+#### Class Methods
+
+##### parse_printed_alignment(lines)
+
+```python
+@classmethod
+parse_printed_alignment(lines) -> (sequences, coordinates)
+```
+
+Infer the sequences and coordinates from a printed alignment.
+
+For an alignment consisting of N sequences, printed as N lines with the same number of columns, where gaps are represented by dashes, this method will calculate the sequence coordinates that define the alignment.
+
+<ParamField path="lines" type="list">
+  List of bytes objects representing the printed alignment lines.
+</ParamField>
+
+**Returns:** Tuple of (sequences, coordinates) where sequences is the list of N sequences after removing the gaps, and coordinates is a 2D NumPy array of integers.
+
+##### from_alignments_with_same_reference(alignments)
+
+```python
+@classmethod
+from_alignments_with_same_reference(alignments) -> Alignment
+```
+
+Create an Alignment from a list of alignments in which the first sequence is the same (reference sequence).
+
+This method combines multiple alignments into a single multiple sequence alignment. All alignments must share the same reference sequence (ignoring gaps).
+
+<ParamField path="alignments" type="list or tuple">
+  A list or tuple of Alignment objects.
+</ParamField>
+
+**Returns:** An Alignment object representing a multiple sequence alignment.
+
+#### Properties
+
+##### frequencies
+
+```python
+frequencies -> dict
+```
+
+Return the frequency of each letter in each column of the alignment.
+
+Gaps are represented by a dash ("-") character.
+
+##### target
+
+```python
+target
+```
+
+For a pairwise alignment, return or set self.sequences[0].
+
+##### query
+
+```python
+query
+```
+
+For a pairwise alignment, return or set self.sequences[1].
+
+### PairwiseAligner
+
+```python
+PairwiseAligner(scoring=None, **kwargs)
+```
+
+Performs pairwise sequence alignment using dynamic programming.
+
+This provides functions to get global and local alignments between two sequences. A global alignment finds the best concordance between all characters in two sequences. A local alignment finds just the subsequences that align the best.
+
+<ParamField path="scoring" type="str or None">
+  If None, use the default scoring scheme (match = 1.0, mismatch = 0.0, gap score = 0.0). If "blastn", "megablast", or "blastp", use the default substitution matrix and gap scores for BLASTN, MEGABLAST, or BLASTP, respectively.
+</ParamField>
+
+<ParamField path="**kwargs" type="various">
+  Additional keyword arguments to set as attributes on the object (e.g., mode='global', match_score=2, mismatch_score=-1).
+</ParamField>
+
+#### Attributes
+
+The PairwiseAligner has many configurable attributes for controlling alignment behavior:
+
+- `mode`: 'global' or 'local' - determines the alignment mode
+- `match_score`: Score for matching characters (default: 1.0)
+- `mismatch_score`: Score for mismatching characters (default: 0.0)
+- `substitution_matrix`: A substitution matrix (e.g., from Bio.Align.substitution_matrices)
+- `open_gap_score`: Gap opening penalty
+- `extend_gap_score`: Gap extension penalty
+- `open_internal_insertion_score`: Internal gap opening penalty for target
+- `extend_internal_insertion_score`: Internal gap extension penalty for target
+- `open_left_insertion_score`: Left-end gap opening penalty for target
+- `extend_left_insertion_score`: Left-end gap extension penalty for target
+- `open_right_insertion_score`: Right-end gap opening penalty for target
+- `extend_right_insertion_score`: Right-end gap extension penalty for target
+- `open_internal_deletion_score`: Internal gap opening penalty for query
+- `extend_internal_deletion_score`: Internal gap extension penalty for query
+- `open_left_deletion_score`: Left-end gap opening penalty for query
+- `extend_left_deletion_score`: Left-end gap extension penalty for query
+- `open_right_deletion_score`: Right-end gap opening penalty for query
+- `extend_right_deletion_score`: Right-end gap extension penalty for query
+- `wildcard`: Character to use as wildcard (default: None)
+- `epsilon`: Small value for floating point comparisons
+
+#### Methods
+
+##### align(seqA, seqB, strand="+")
+
+```python
+align(seqA, seqB, strand="+") -> PairwiseAlignments
+```
+
+Return the alignments of two sequences using PairwiseAligner.
+
+<ParamField path="seqA" type="str, Seq, MutableSeq, SeqRecord, or array-like">
+  The first sequence to align.
+</ParamField>
+
+<ParamField path="seqB" type="str, Seq, MutableSeq, SeqRecord, or array-like">
+  The second sequence to align.
+</ParamField>
+
+<ParamField path="strand" type="str">
+  "+" for forward strand, "-" for reverse complement (default: "+").
+</ParamField>
+
+**Returns:** A generator yielding Alignment objects.
+
+##### score(seqA, seqB, strand="+")
+
+```python
+score(seqA, seqB, strand="+") -> float
+```
+
+Return the alignment score of two sequences using PairwiseAligner.
+
+<ParamField path="seqA" type="str, Seq, MutableSeq, SeqRecord, or array-like">
+  The first sequence to align.
+</ParamField>
+
+<ParamField path="seqB" type="str, Seq, MutableSeq, SeqRecord, or array-like">
+  The second sequence to align.
+</ParamField>
+
+<ParamField path="strand" type="str">
+  "+" for forward strand, "-" for reverse complement (default: "+").
+</ParamField>
+
+**Returns:** The alignment score as a float.
+
+## Example Usage
+
+```python
+from Bio import Align
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+# Create a PairwiseAligner
+aligner = Align.PairwiseAligner()
+aligner.mode = 'global'
+aligner.match_score = 2
+aligner.mismatch_score = -1
+
+# Perform alignment
+alignments = aligner.align("TACCG", "ACG")
+for alignment in alignments:
+    print(f"Score = {alignment.score}:")
+    print(alignment)
+
+# Create a MultipleSeqAlignment
+a = SeqRecord(Seq("AAAACGT"), id="Alpha")
+b = SeqRecord(Seq("AAA-CGT"), id="Beta")
+c = SeqRecord(Seq("AAAAGGT"), id="Gamma")
+align = Align.MultipleSeqAlignment([a, b, c])
+print(align)
+print(f"Length: {align.get_alignment_length()}")
+```

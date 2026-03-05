@@ -1,0 +1,481 @@
+---
+title: 'Tree Visualization'
+description: 'Drawing and displaying phylogenetic trees with Bio.Phylo'
+---
+
+## Overview
+
+`Bio.Phylo` provides multiple ways to visualize phylogenetic trees, from simple ASCII art to publication-quality matplotlib graphics.
+
+## ASCII Art Display
+
+Quick text-based visualization for terminal use:
+
+```python
+from Bio import Phylo
+
+tree = Phylo.read("example.xml", "phyloxml")
+Phylo.draw_ascii(tree)
+```
+
+Output:
+```
+                 __________________ A
+      __________|
+    __|          |___________________________________________ B
+      |
+      |___________________________________________________________________________ C
+```
+
+### Custom Column Width
+
+```python
+# Use more columns for wider display
+Phylo.draw_ascii(tree, column_width=120)
+
+# Write to file
+with open("tree.txt", "w") as f:
+    Phylo.draw_ascii(tree, file=f)
+```
+
+## Matplotlib Graphics
+
+Create publication-quality tree visualizations:
+
+```python
+from Bio import Phylo
+import matplotlib.pyplot as plt
+
+tree = Phylo.read("example.nwk", "newick")
+
+# Draw tree
+Phylo.draw(tree)
+
+# Display
+plt.show()
+```
+
+### Basic Drawing Options
+
+```python
+# Don't show automatically
+Phylo.draw(tree, do_show=False)
+plt.savefig("tree.png", dpi=300)
+
+# Hide confidence values
+Phylo.draw(tree, show_confidence=False)
+
+# Custom label function
+Phylo.draw(tree, label_func=lambda c: c.name.upper() if c.name else '')
+```
+
+### Branch Labels
+
+Customize branch labels:
+
+```python
+# Show branch lengths
+Phylo.draw(tree, branch_labels=lambda c: c.branch_length)
+
+# Custom format for confidence
+Phylo.draw(tree, branch_labels=lambda c: f"{c.confidence:.2f}" if c.confidence else '')
+
+# Use dictionary
+labels = {clade1: "Group A", clade2: "Group B"}
+Phylo.draw(tree, branch_labels=labels)
+```
+
+### Label Colors
+
+Colorize tip labels:
+
+```python
+# Function-based colors
+def color_func(label):
+    if label.startswith('A'):
+        return 'red'
+    return 'blue'
+
+Phylo.draw(tree, label_colors=color_func)
+
+# Dictionary-based colors
+colors = {'Alpha': 'red', 'Beta': 'blue', 'Gamma': 'green'}
+Phylo.draw(tree, label_colors=colors)
+```
+
+## Branch Colors and Widths
+
+### Setting Colors
+
+Colorize branches for emphasis:
+
+```python
+from Bio import Phylo
+
+tree = Phylo.read("simple.dnd", "newick")
+
+# Convert to PhyloXML for color support
+tree = tree.as_phyloxml()
+
+# Set colors using RGB tuple
+tree.root.color = (128, 128, 128)
+
+# Or hex string
+tree.root.color = "#808080"
+
+# Or color name
+tree.root.color = "gray"
+
+# Color a specific clade
+mrca = tree.common_ancestor({"name": "E"}, {"name": "F"})
+mrca.color = "salmon"
+
+# Color by index
+tree.clade[0, 1].color = "blue"
+
+Phylo.draw(tree)
+```
+
+### Setting Widths
+
+Adjust branch thickness:
+
+```python
+# Set branch width
+tree.root.width = 2.0
+
+# Thicker branches for specific clades
+for clade in tree.find_clades(terminal=False):
+    clade.width = 3.0
+
+Phylo.draw(tree)
+```
+
+### Color Cascading
+
+Colors cascade down the tree:
+
+```python
+# Color the root gray
+tree.root.color = "gray"
+
+# Override with salmon for a subclade
+subtree = tree.common_ancestor({"name": "A"}, {"name": "B"})
+subtree.color = "salmon"
+
+# This shows gray everywhere except the A-B subtree
+Phylo.draw(tree)
+```
+
+## Advanced Matplotlib Options
+
+### Custom Axes
+
+Draw on existing matplotlib axes:
+
+```python
+import matplotlib.pyplot as plt
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+
+# Draw tree on first axis
+Phylo.draw(tree, axes=ax1, do_show=False)
+ax1.set_title("Tree A")
+
+# Draw another tree on second axis
+Phylo.draw(tree2, axes=ax2, do_show=False)
+ax2.set_title("Tree B")
+
+plt.tight_layout()
+plt.show()
+```
+
+### Pyplot Options
+
+Add matplotlib elements:
+
+```python
+# Add horizontal span
+Phylo.draw(tree, 
+          axhspan=((0.25, 7.75), {'facecolor': '0.5'}),
+          do_show=True)
+
+# Add vertical line
+Phylo.draw(tree,
+          axvline={'x': 0, 'ymin': 0, 'ymax': 1},
+          do_show=True)
+
+# Combine multiple options
+Phylo.draw(tree,
+          axhspan=((2, 5), {'facecolor': 'lightblue', 'alpha': 0.3}),
+          axvline={'x': 0.5, 'color': 'red', 'linestyle': '--'},
+          do_show=False)
+```
+
+### Styling with rcParams
+
+Adjust matplotlib parameters:
+
+```python
+import matplotlib.pyplot as plt
+
+# Increase font size
+plt.rcParams['font.size'] = 12
+
+# Increase line width
+plt.rcParams['lines.linewidth'] = 2
+
+# Draw with new settings
+Phylo.draw(tree)
+
+# Reset to defaults
+plt.rcdefaults()
+```
+
+## Saving Figures
+
+### High-Resolution Output
+
+```python
+from Bio import Phylo
+import matplotlib.pyplot as plt
+
+tree = Phylo.read("tree.nwk", "newick")
+
+# Draw without showing
+Phylo.draw(tree, do_show=False)
+
+# Save at high resolution
+plt.savefig("tree.png", dpi=300, bbox_inches='tight')
+plt.savefig("tree.pdf", bbox_inches='tight')  # Vector format
+plt.savefig("tree.svg", bbox_inches='tight')  # SVG format
+```
+
+### Multiple Formats
+
+```python
+formats = ['png', 'pdf', 'svg', 'eps']
+for fmt in formats:
+    plt.savefig(f"tree.{fmt}", dpi=300, bbox_inches='tight')
+```
+
+## Interactive Visualization with iplotx
+
+For advanced styling, use the external `iplotx` library:
+
+```python
+from Bio import Phylo
+import iplotx as ipx
+
+tree = Phylo.read("simple.dnd", "newick")
+
+# Create interactive plot
+ipx.tree(tree, 
+        leaf_deep=True,      # Align leaf labels
+        leaf_labels=True,    # Show leaf labels
+        style="tree")        # Tree style
+```
+
+See the [iplotx gallery](https://iplotx.readthedocs.io/en/latest/gallery/index.html) for more options.
+
+## NetworkX Graphs
+
+Convert trees to NetworkX for graph analysis:
+
+```python
+from Bio import Phylo
+import networkx as nx
+import matplotlib.pyplot as plt
+
+tree = Phylo.read("tree.nwk", "newick")
+
+# Convert to NetworkX graph
+G = Phylo.to_networkx(tree)
+
+# Draw with NetworkX
+nx.draw(G, with_labels=True)
+plt.show()
+
+# Use NetworkX layouts
+pos = nx.spring_layout(G)
+nx.draw(G, pos, with_labels=True, node_color='lightblue')
+plt.show()
+```
+
+## igraph Graphs
+
+Convert to igraph for advanced plotting:
+
+```python
+from Bio import Phylo
+import igraph as ig
+
+tree = Phylo.read("tree.nwk", "newick")
+
+# Convert to igraph
+G = Phylo.to_igraph(tree, 
+                    vertex_attributes=['name'],
+                    edge_attributes=['color', 'width'])
+
+# Plot with igraph
+ig.plot(G, 
+       layout=G.layout_reingold_tilford(root=[0]),
+       vertex_label=G.vs['name'])
+```
+
+## Rooting for Display
+
+Root the tree before visualization:
+
+```python
+from Bio import Phylo
+
+tree = Phylo.read("tree.nwk", "newick")
+
+# Check if rooted
+if not tree.rooted:
+    tree.rooted = True
+
+# Or root at midpoint
+tree.root_at_midpoint()
+
+# Or root with outgroup
+tree.root_with_outgroup({"name": "Outgroup"})
+
+Phylo.draw(tree)
+```
+
+## Ladderizing for Display
+
+Sort clades for cleaner visualization:
+
+```python
+# Ladderize with deepest clades last
+tree.ladderize()
+Phylo.draw(tree)
+
+# Or deepest clades first
+tree.ladderize(reverse=True)
+Phylo.draw(tree)
+```
+
+## Complete Example
+
+Full workflow with styling:
+
+```python
+from Bio import Phylo
+import matplotlib.pyplot as plt
+
+# Read tree
+tree = Phylo.read("tree.nwk", "newick")
+
+# Prepare for display
+tree.root_at_midpoint()
+tree.ladderize()
+
+# Convert for colors
+tree = tree.as_phyloxml()
+
+# Color specific clades
+for clade in tree.find_clades(terminal=False):
+    if clade.confidence and clade.confidence > 0.9:
+        clade.color = "darkgreen"
+        clade.width = 2.0
+
+# Set up figure
+plt.figure(figsize=(10, 8))
+plt.rcParams['font.size'] = 10
+
+# Draw tree
+Phylo.draw(tree,
+          label_colors=lambda x: 'red' if x.startswith('Species_A') else 'black',
+          branch_labels=lambda c: f"{c.confidence:.2f}" if c.confidence else '',
+          do_show=False)
+
+# Customize
+plt.title("Phylogenetic Tree Analysis", fontsize=14, fontweight='bold')
+plt.tight_layout()
+
+# Save
+plt.savefig("final_tree.png", dpi=300, bbox_inches='tight')
+plt.savefig("final_tree.pdf", bbox_inches='tight')
+
+plt.show()
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Choose the Right Format">
+    - **ASCII**: Quick terminal visualization, good for debugging
+    - **Matplotlib**: Publication-quality figures, highly customizable
+    - **NetworkX/igraph**: Graph analysis and alternative layouts
+    - **iplotx**: Interactive exploration and advanced styling
+  </Accordion>
+
+  <Accordion title="Color Considerations">
+    - Use **PhyloXML format** to save color information
+    - Colors **cascade** from parent to children
+    - Use **contrasting colors** for different groups
+    - Consider **colorblind-friendly palettes**
+  </Accordion>
+
+  <Accordion title="Figure Quality">
+    ```python
+    # For publications
+    plt.rcParams['font.size'] = 12
+    plt.rcParams['lines.linewidth'] = 1.5
+    plt.savefig('tree.pdf', dpi=300, bbox_inches='tight')
+    
+    # For presentations
+    plt.figure(figsize=(12, 10))
+    plt.rcParams['font.size'] = 14
+    ```
+  </Accordion>
+
+  <Accordion title="Large Trees">
+    - Use **ASCII art** for quick checks
+    - Increase **figure size** for readability
+    - Consider **collapsing clades** or **pruning**
+    - Use **interactive tools** (iplotx) for exploration
+  </Accordion>
+</AccordionGroup>
+
+## Export for Other Tools
+
+### Save with Colors
+
+Preserve colors in PhyloXML:
+
+```python
+import sys
+
+# Write to file with colors
+Phylo.write(tree, "colored_tree.xml", "phyloxml")
+
+# View what will be written
+Phylo.write(tree, sys.stdout, "phyloxml")
+```
+
+### For Archaeopteryx
+
+PhyloXML files can be opened in Archaeopteryx with colors preserved:
+
+```python
+# Prepare colored tree
+tree = tree.as_phyloxml()
+tree.root.color = "gray"
+
+# Save for Archaeopteryx
+Phylo.write(tree, "for_archaeopteryx.xml", "phyloxml")
+```
+
+### For FigTree
+
+Export as Nexus for FigTree:
+
+```python
+# FigTree uses Nexus format
+Phylo.write(tree, "for_figtree.nex", "nexus")
+```

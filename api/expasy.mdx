@@ -1,0 +1,221 @@
+---
+title: Bio.ExPASy
+description: Access resources at ExPASy (Swiss Institute of Bioinformatics)
+---
+
+## Overview
+
+The `Bio.ExPASy` module provides access to various resources at ExPASy (Expert Protein Analysis System) operated by the Swiss Institute of Bioinformatics (SIB).
+
+**ExPASy website:** https://www.expasy.org/
+
+## Database Access Functions
+
+### get_prodoc_entry()
+
+```python
+get_prodoc_entry(id, cgi="https://prosite.expasy.org/cgi-bin/prosite/get-prodoc-entry")
+```
+
+Get a text handle to a PRODOC entry at ExPASy in HTML format.
+
+PRODOC is a database of protein families and domains documentation entries.
+
+**Parameters:**
+- `id` (str): PRODOC identifier (e.g., "PDOC00001")
+- `cgi` (str): CGI script URL (optional)
+
+**Returns:** Text handle to HTML-formatted PRODOC entry
+
+**Example:**
+```python
+from Bio import ExPASy
+
+with ExPASy.get_prodoc_entry('PDOC00001') as handle:
+    html = handle.read()
+    print(html)
+```
+
+**Note:** For non-existing entries, ExPASy returns an HTML page containing the text: "There is currently no PROSITE entry for"
+
+### get_prosite_entry()
+
+```python
+get_prosite_entry(id, cgi="https://prosite.expasy.org/cgi-bin/prosite/get-prosite-entry")
+```
+
+Get a text handle to a PROSITE entry at ExPASy in HTML format.
+
+PROSITE is a database of protein domains, families and functional sites.
+
+**Parameters:**
+- `id` (str): PROSITE identifier (e.g., "PS00001")
+- `cgi` (str): CGI script URL (optional)
+
+**Returns:** Text handle to HTML-formatted PROSITE entry
+
+**Example:**
+```python
+from Bio import ExPASy
+
+with ExPASy.get_prosite_entry('PS00001') as handle:
+    html = handle.read()
+```
+
+**Note:** For non-existing entries, ExPASy returns an HTML page containing the text: "There is currently no PROSITE entry for"
+
+### get_prosite_raw()
+
+```python
+get_prosite_raw(id, cgi=None)
+```
+
+Get a text handle to a raw PROSITE or PRODOC record at ExPASy.
+
+Retrieves the record in the original PROSITE flat file format, which can be parsed using `Bio.ExPASy.Prosite.read()`.
+
+**Parameters:**
+- `id` (str): PROSITE or PRODOC identifier (e.g., "PS00001")
+- `cgi`: Deprecated parameter
+
+**Returns:** Text handle to raw PROSITE/PRODOC record
+
+**Raises:**
+- `ValueError`: If the entry does not exist
+
+**Example:**
+```python
+from Bio import ExPASy
+from Bio.ExPASy import Prosite
+
+with ExPASy.get_prosite_raw('PS00001') as handle:
+    record = Prosite.read(handle)
+    print(record.accession)
+    print(record.name)
+    print(record.description)
+```
+
+### get_sprot_raw()
+
+```python
+get_sprot_raw(id)
+```
+
+Get a text handle to a raw SwissProt entry at ExPASy.
+
+Fetches UniProtKB/Swiss-Prot entries in plain text format from http://www.uniprot.org/uniprot/{id}.txt
+
+**Parameters:**
+- `id` (str): UniProtKB accession number (e.g., "O23729")
+
+**Returns:** Text handle to raw Swiss-Prot entry
+
+**Raises:**
+- `ValueError`: If the entry does not exist
+
+**Example:**
+```python
+from Bio import ExPASy
+from Bio import SwissProt
+
+with ExPASy.get_sprot_raw("O23729") as handle:
+    record = SwissProt.read(handle)
+    print(record.entry_name)
+    print(record.accessions)
+    print(record.organism)
+```
+
+## ScanProsite
+
+The `Bio.ExPASy.ScanProsite` module provides access to the ScanProsite tool for scanning sequences against PROSITE patterns and profiles.
+
+### scan()
+
+```python
+from Bio.ExPASy import ScanProsite
+
+ScanProsite.scan(seq="", mirror=PROSITE_URL, output="xml", **keywords)
+```
+
+Execute a ScanProsite search.
+
+**Parameters:**
+- `seq` (str): Query sequence or UniProtKB accession
+- `mirror` (str): ScanProsite mirror URL (default: https://prosite.expasy.org)
+- `output` (str): Format of search results (default: "xml", currently only XML supported)
+- `**keywords`: Additional search parameters (see ScanProsite documentation)
+
+**Returns:** Handle to search results
+
+**Example:**
+```python
+from Bio.ExPASy import ScanProsite
+
+sequence = "MEHKEVVLLLLLFLKSGQGEPLDDYVNTQGASLFSVTKKQLGAGSIEECAAKCEEDEEFTCRAFQYHSKEQQCVIMAENRKSSIIIRMRDVVLFEKKVYLSECKTGNGKNYRGTMSKTKN"
+handle = ScanProsite.scan(seq=sequence)
+result = ScanProsite.read(handle)
+handle.close()
+
+print(f"Found {result.n_match} matches in {result.n_seq} sequences")
+for match in result:
+    print(f"Signature: {match['signature_ac']}, Start: {match['start']}, Stop: {match['stop']}")
+```
+
+### read()
+
+```python
+from Bio.ExPASy import ScanProsite
+
+ScanProsite.read(handle)
+```
+
+Parse search results returned by ScanProsite into a Python object.
+
+**Parameters:**
+- `handle`: Handle to XML search results from `scan()`
+
+**Returns:** `Record` object (a list of match dictionaries with attributes)
+
+**Record attributes:**
+- `n_match` (int): Number of matches found
+- `n_seq` (int): Number of sequences searched
+- `capped`: Whether results were capped
+- `warning`: Any warning messages
+
+**Match dictionary keys:**
+- `sequence_ac`: Sequence accession
+- `sequence_id`: Sequence identifier
+- `sequence_db`: Source database
+- `signature_ac`: PROSITE signature accession
+- `start` (int): Match start position
+- `stop` (int): Match stop position
+- `level`: Match level
+- `level_tag`: Level description
+
+## Related Modules
+
+### Bio.ExPASy.Prosite
+
+Parser for PROSITE records in plain text format. Use with `get_prosite_raw()`.
+
+### Bio.ExPASy.Prodoc
+
+Parser for PRODOC documentation records.
+
+### Bio.ExPASy.Enzyme
+
+Parser for ENZYME database records.
+
+### Bio.SwissProt
+
+Parser for Swiss-Prot/UniProtKB entries in plain text format. Use with `get_sprot_raw()`.
+
+### Bio.SeqIO
+
+For parsing UniProtKB XML format, use `Bio.SeqIO` with format "uniprot-xml".
+
+## Notes
+
+- All functions return text handles (with `.url` attribute) that should be closed after use
+- Use context managers (`with` statements) to ensure handles are properly closed
+- For batch operations, consider using appropriate delays to avoid overloading the servers

@@ -1,0 +1,328 @@
+---
+title: SeqFeatures
+description: SeqFeature objects represent annotated regions on sequences
+---
+
+The `SeqFeature` class represents a region of interest on a biological sequence, such as a gene, CDS (coding sequence), or regulatory element. SeqFeatures describe both the location and the annotation of sequence regions.
+
+## SeqFeature Attributes
+
+### Core Attributes
+
+```python
+feature.type        # Type of feature (e.g., 'gene', 'CDS', 'exon')
+feature.location    # Location object (SimpleLocation or CompoundLocation)
+feature.id          # Feature identifier
+feature.qualifiers  # Dictionary of additional information
+```
+
+### Location Shortcuts
+
+```python
+feature.location.start   # Start position
+feature.location.end     # End position
+feature.location.strand  # Strand (+1, -1, 0, or None)
+feature.location.ref     # Reference sequence (usually None)
+feature.location.ref_db  # Reference database (usually None)
+```
+
+## Creating SeqFeatures
+
+### Basic Feature
+
+```python
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+
+# Create a feature from positions 5 to 10
+feature = SeqFeature(SimpleLocation(5, 10), type="domain")
+print(feature.location)  # [5:10]
+```
+
+### With Strand Information
+
+```python
+# Forward strand (+1)
+f_forward = SeqFeature(SimpleLocation(5, 10, strand=+1), type="CDS")
+print(f_forward.location)  # [5:10](+)
+
+# Reverse strand (-1)
+f_reverse = SeqFeature(SimpleLocation(5, 10, strand=-1), type="CDS")
+print(f_reverse.location)  # [5:10](-)
+
+# Strand unknown (0) or not applicable (None)
+f_unknown = SeqFeature(SimpleLocation(5, 10, strand=0), type="domain")
+f_protein = SeqFeature(SimpleLocation(5, 10, strand=None), type="domain")
+```
+
+## Feature Locations
+
+### SimpleLocation
+
+Represents a continuous region:
+
+```python
+from Bio.SeqFeature import SimpleLocation
+
+loc = SimpleLocation(122, 150, strand=+1)
+print(loc)  # [122:150](+)
+print(loc.start)  # 122
+print(loc.end)    # 150
+print(len(loc))   # 28
+```
+
+### CompoundLocation
+
+For features with multiple parts (e.g., joins in GenBank):
+
+```python
+from Bio.SeqFeature import SimpleLocation, CompoundLocation
+
+# Create compound location (e.g., exons)
+exon1 = SimpleLocation(10, 40, strand=+1)
+exon2 = SimpleLocation(50, 59, strand=+1)
+
+# Using addition
+compound = exon1 + exon2
+print(compound)  # join{[10:40](+), [50:59](+)}
+
+# Or explicitly
+compound = CompoundLocation([exon1, exon2])
+print(len(compound))  # 39 (sum of parts)
+```
+
+## Fuzzy Positions
+
+Handle uncertain positions in biological data:
+
+### ExactPosition
+
+```python
+from Bio.SeqFeature import ExactPosition, SimpleLocation
+
+start = ExactPosition(5)
+end = ExactPosition(10)
+loc = SimpleLocation(start, end)
+print(loc)  # [5:10]
+```
+
+### BeforePosition and AfterPosition
+
+```python
+from Bio.SeqFeature import BeforePosition, AfterPosition, SimpleLocation
+
+# Position before 13 (e.g., <13 in GenBank)
+start = BeforePosition(13)
+loc = SimpleLocation(start, 20)
+print(loc)  # [<13:20]
+
+# Position after 100 (e.g., >100 in GenBank)
+end = AfterPosition(100)
+loc = SimpleLocation(80, end)
+print(loc)  # [80:>100]
+```
+
+### BetweenPosition and WithinPosition
+
+```python
+from Bio.SeqFeature import BetweenPosition, WithinPosition, SimpleLocation
+
+# Between positions (e.g., 8^9 in GenBank)
+between = BetweenPosition(9, left=8, right=9)
+print(between)  # (8^9)
+
+# Within a range (e.g., (1.5) in GenBank)
+within = WithinPosition(5, left=1, right=5)
+print(within)  # (1.5)
+```
+
+## Working with Features
+
+### Extracting Feature Sequences
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+
+seq = Seq("MKQHKAMIVALIVICITAVVAAL")
+feature = SeqFeature(SimpleLocation(8, 15), type="domain")
+
+# Extract the sequence
+feature_seq = feature.extract(seq)
+print(feature_seq)  # Seq('VALIVIC')
+```
+
+### Reverse Strand Features
+
+```python
+seq = Seq("ACCGAGACGGCAAAGGCTAGCATAGGTATGAGACTTCCTTCCTGCCAGTGCTGAGGAACTGGGAGCCTAC")
+feature = SeqFeature(SimpleLocation(5, 18, strand=-1), type="gene")
+
+# Automatically handles reverse complement
+feature_seq = feature.extract(seq)
+print(feature_seq)  # Seq('AGCCTTTGCCGTC')
+```
+
+### Feature Translation
+
+For CDS features:
+
+```python
+from Bio.Seq import Seq
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+
+seq = Seq("GGTTACACTTACCGATAATGTCTCTGATGA")
+feature = SeqFeature(SimpleLocation(0, 30), type="CDS")
+feature.qualifiers['transl_table'] = [11]
+
+# Translate the feature
+protein = feature.translate(seq, cds=False)
+print(protein)  # Seq('GYTYR*CL**')
+
+# Use codon_start qualifier for frame
+feature.qualifiers['codon_start'] = [2]
+protein = feature.translate(seq, cds=False)
+print(protein)  # Seq('VTLTDNVSD')
+```
+
+## Feature Iteration and Testing
+
+### Iterating Over Positions
+
+```python
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+
+feature = SeqFeature(SimpleLocation(5, 10, strand=-1), type="domain")
+
+# Strand-aware iteration
+for pos in feature:
+    print(pos)
+# Output: 9, 8, 7, 6, 5
+
+print(list(feature))  # [9, 8, 7, 6, 5]
+```
+
+### Testing Position Membership
+
+```python
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+
+feature = SeqFeature(SimpleLocation(5, 10), type="domain")
+
+print(5 in feature)   # True
+print(7 in feature)   # True
+print(10 in feature)  # False (end is exclusive)
+print(15 in feature)  # False
+```
+
+### Finding Features at a Position
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("NC_005816.gb", "genbank")
+snp_position = 4350
+
+for feature in record.features:
+    if snp_position in feature:
+        print(f"{feature.type}: {feature.location}")
+# source [0:9609](+)
+# gene [4342:4780](+)
+# CDS [4342:4780](+)
+```
+
+## Qualifiers
+
+Store additional information about features:
+
+```python
+from Bio import SeqIO
+
+record = SeqIO.read("NC_005816.gb", "genbank")
+
+for feature in record.features:
+    if feature.type == "CDS":
+        # Access qualifiers
+        product = feature.qualifiers.get("product", ["Unknown"])[0]
+        locus_tag = feature.qualifiers.get("locus_tag", ["None"])[0]
+        print(f"{locus_tag}: {product}")
+```
+
+### Common Qualifiers
+
+```python
+feature.qualifiers["gene"]         # Gene name
+feature.qualifiers["product"]      # Product name
+feature.qualifiers["locus_tag"]    # Locus tag
+feature.qualifiers["note"]         # Additional notes
+feature.qualifiers["translation"]  # Amino acid sequence
+feature.qualifiers["codon_start"]  # Frame for translation
+feature.qualifiers["transl_table"] # Genetic code
+feature.qualifiers["db_xref"]      # Database cross-references
+```
+
+## Feature Length
+
+```python
+from Bio.SeqFeature import SeqFeature, SimpleLocation
+
+# Simple feature
+feature = SeqFeature(SimpleLocation(8, 15), type="domain")
+print(len(feature))  # 7
+
+# Compound feature (sum of parts)
+from Bio.SeqFeature import CompoundLocation
+
+exon1 = SimpleLocation(10, 40, strand=+1)
+exon2 = SimpleLocation(50, 59, strand=+1)
+compound = CompoundLocation([exon1, exon2])
+print(len(compound))  # 39 (30 + 9)
+```
+
+## Location Operations
+
+### Shifting Locations
+
+```python
+from Bio.SeqFeature import SimpleLocation
+
+loc = SimpleLocation(5, 10)
+print(loc)  # [5:10]
+
+# Shift by adding/subtracting
+shifted = loc + 100
+print(shifted)  # [105:110]
+
+shifted = loc - 3
+print(shifted)  # [2:7]
+```
+
+### Location Parsing
+
+Parse GenBank/EMBL location strings:
+
+```python
+from Bio.SeqFeature import Location
+
+# Simple location
+loc = Location.fromstring("123..456", 1000)
+print(loc)  # SimpleLocation(ExactPosition(122), ExactPosition(456), strand=1)
+
+# Complement
+loc = Location.fromstring("complement(<123..>456)", 1000)
+print(loc)  # SimpleLocation(BeforePosition(122), AfterPosition(456), strand=-1)
+
+# Join
+loc = Location.fromstring("join(123..456,567..890)", 1000)
+print(loc)  # CompoundLocation([SimpleLocation(...), SimpleLocation(...)], 'join')
+```
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="SeqRecords" icon="bookmark" href="/core/seq-records">
+    Sequences with annotations
+  </Card>
+  <Card title="Sequences" icon="dna" href="/core/sequences">
+    Working with Seq objects
+  </Card>
+</CardGroup>
